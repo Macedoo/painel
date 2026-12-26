@@ -1,7 +1,7 @@
 // Service worker mínimo: guarda a página para abrir mesmo que o Wi-Fi esteja a reiniciar.
 // Vai sempre à rede primeiro, por isso as atualizações aparecem logo.
-var CACHE = 'painel-v1';
-var SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var CACHE = 'painel-v2';
+var SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './figtree.woff2'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
