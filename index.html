@@ -501,7 +501,7 @@ $('date').addEventListener('click', openCal);
 $('clM').addEventListener('click', function (e) { if (e.target === this) closeCal(); });
 
 function maybeReload(d) {
-  if (DEMO || d.getHours() !== C.RELOAD_HOUR) return;
+  if (DEMO || spRefresh || d.getHours() !== C.RELOAD_HOUR) return; // nunca a meio de renovar a sessão do Spotify
   var last = parseInt(store('dash_last_reload') || '0', 10);
   if (Date.now() - last > 20 * 3600 * 1000) { store('dash_last_reload', String(Date.now())); location.reload(); }
 }
@@ -769,7 +769,11 @@ function parseSource(src, ws, we, out) {
   all.forEach(function (ev) {
     if (ev.isRecurring()) {
       var it = ev.iterator(), next, guard = 0, limit = we.getTime() + 14 * 864e5;
+      // salta depressa as repetições antigas (a menos que tenham exceções), sem calcular fusos nem detalhes
+      var dur = ev.duration ? ev.duration.toSeconds() : 0, pre = new Date(ws.getTime() - dur * 1000 - 2 * 864e5);
+      var preKey = pre.getFullYear() * 10000 + (pre.getMonth() + 1) * 100 + pre.getDate(), quick = !ev.rangeExceptions.length;
       while ((next = it.next()) && guard++ < 20000) {
+        if (quick && next.year * 10000 + next.month * 100 + next.day < preKey && !ev.exceptions[next.toString()]) continue;
         if (toDate(next).getTime() > limit) break;
         var o = ev.getOccurrenceDetails(next);
         add(o.item, o.startDate, o.endDate);
@@ -786,8 +790,9 @@ function buildEvents(srcList) {
   var we = new Date(n.getFullYear(), n.getMonth() + 3, 1);
   var out = [], bad = [];
   srcList.forEach(function (s) {
-    if (!s.ics) { bad.push(s.name); return; }
-    try { parseSource(s, ws, we, out); } catch (e) { bad.push(s.name); }
+    if (s.error || !s.ics) bad.push(s.name);
+    if (!s.ics) return;
+    try { parseSource(s, ws, we, out); } catch (e) { if (bad.indexOf(s.name) < 0) bad.push(s.name); }
   });
   // remove duplicados (o mesmo evento sincronizado em dois calendários)
   var seen = {}, uniq = [];
@@ -998,6 +1003,7 @@ function demoSources() {
   ];
 }
 
+var agSig = '', agLast = {}; // última resposta lida e último ICS bom de cada calendário
 function loadAgenda() {
   if (!HAS_WORKER && !DEMO) { renderAgenda(); return; }
   var get = DEMO ? Promise.resolve({ sources: demoSources() }) : api('/calendar');
@@ -1005,16 +1011,23 @@ function loadAgenda() {
     sources = (res[0].sources || []).map(function (x) {
       var st = (C.CAL_STYLE || CAL_STYLE)[x.name];
       if (st) { x.name = st.name || x.name; x.color = st.color || x.color; }
+      // se um calendário falhar desta vez, fica o que já se sabia (com o aviso)
+      if (x.ics) agLast[x.name] = x.ics; else if (agLast[x.name]) x.ics = agLast[x.name];
       return x;
     });
+    // nada mudou desde a última vez: não repete a leitura
+    var sig = dayKey(new Date()) + JSON.stringify(sources);
+    if (agendaState === 'ok' && sig === agSig) return;
     var b = buildEvents(sources);
     events = b.events;
     agendaState = 'ok';
+    agSig = sig;
     setStatus('ag', b.bad.length ? 'Agenda: erro em ' + b.bad.join(', ') : '');
     renderAgenda();
   }).catch(function (e) {
     if (String(e.message) === '401') return;
     if (agendaState !== 'ok') { agendaState = 'off'; renderAgenda(); }
+    agSig = '';
     setStatus('ag', 'Agenda sem ligação');
     setTimeout(loadAgenda, 60000);
   });
@@ -1220,7 +1233,10 @@ function spLogin() {
 function spToken(body) {
   return fetch('https://accounts.spotify.com/api/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString()
-  }).then(function (r) { if (!r.ok) throw new Error('token ' + r.status); return r.json(); }).then(function (j) {
+  }).then(function (r) {
+    if (r.ok) return r.json();
+    return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error('token ' + r.status); e.code = j.error; throw e; });
+  }).then(function (j) {
     store('sp_access', j.access_token);
     store('sp_exp', String(Date.now() + (j.expires_in - 60) * 1000));
     if (j.refresh_token) store('sp_refresh', j.refresh_token);
@@ -1236,23 +1252,41 @@ function spExchange() {
     .then(function () { drop('sp_verifier'); })
     .catch(function () { sp.err = 'Não consegui ligar ao Spotify'; });
 }
+var spRefresh = null;
 function spAccess() {
   var a = store('sp_access'), exp = +store('sp_exp') || 0;
   if (a && Date.now() < exp) return Promise.resolve(a);
   var r = store('sp_refresh');
   if (!r) return Promise.resolve(null);
-  return spToken({ client_id: SP_ID, grant_type: 'refresh_token', refresh_token: r }).then(function (j) { return j.access_token; })
-    .catch(function (e) { if (/token 4/.test(String(e.message))) { drop('sp_access'); drop('sp_refresh'); } return null; });
+  // Uma só renovação de cada vez: o Spotify troca o refresh token e dois pedidos em simultâneo anulavam-se.
+  if (!spRefresh) {
+    spRefresh = spToken({ client_id: SP_ID, grant_type: 'refresh_token', refresh_token: r }).then(function (j) { return j.access_token; })
+      .catch(function (e) {
+        // só 'invalid_grant' quer dizer que a sessão acabou (expira 6 meses após o login); o resto é passageiro
+        if (e.code !== 'invalid_grant') throw e;
+        if (store('sp_refresh') === r) { drop('sp_access'); drop('sp_refresh'); sp.err = 'A sessão do Spotify expirou. Liga outra vez.'; }
+        return null;
+      });
+    var done = function () { spRefresh = null; };
+    spRefresh.then(done, done);
+  }
+  return spRefresh;
 }
-function spApi(method, path, body) {
+function spApi(method, path, body, again) {
+  var used;
   return spAccess().then(function (tok) {
     if (!tok) throw new Error('login');
+    used = tok;
     return fetch('https://api.spotify.com/v1' + path, {
       method: method, headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined
     });
   }).then(function (r) {
     if (r.status === 204 || r.status === 202) return null;
-    if (r.status === 401) { store('sp_exp', '0'); throw new Error('401'); }
+    if (r.status === 401) {
+      if (store('sp_access') === used) store('sp_exp', '0'); // não estraga um token já renovado por outro pedido
+      if (!again) return spApi(method, path, body, true);
+      throw new Error('401');
+    }
     if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error(String(r.status)); e.reason = j.error && j.error.reason; throw e; });
     return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
   });
@@ -1688,7 +1722,7 @@ function ltRender() {
 function homeSend(d, action, value) {
   if (DEMO) return Promise.resolve();
   return api('/home/set', { provider: d.provider, id: d.id, sku: d.sku, action: action, value: value })
-    .then(function () { home.err = ''; clearTimeout(home.timer); home.timer = setTimeout(homeLoad, 4000); })
+    .then(function () { home.err = ''; clearTimeout(home.timer); home.timer = setTimeout(homeFresh, 4000); })
     .catch(function (e) { if (String(e.message) === '401') return; home.err = 'Falhou'; homeLoad(); });
 }
 function homeToggle(d) {
@@ -1701,17 +1735,30 @@ function homeScene(sc) {
   sc.rules.forEach(function (r) {
     devs.forEach(function (d) {
       if (!r.all && String(d.name).toLowerCase().trim() !== r.dev) return;
-      if (r.power != null && !!d.on !== !!r.power) { d.on = !!r.power; ops.push([d, 'power', r.power ? 1 : 0]); }
+      // envia sempre: o estado conhecido pode ser antigo ou desconhecido (Bed Lights)
+      if (r.power != null) { d.on = !!r.power; ops.push([d, 'power', r.power ? 1 : 0]); }
       if (r.power === 0) return;
       if (r.brightness != null && d.canBright) { var v = Math.max(d.bmin || 0, Math.round(r.brightness / 100 * (d.bmax || 100))); d.brightness = v; ops.push([d, 'brightness', v]); }
       if (r.temp != null && d.canTemp) { var k = Math.min(d.tmax || 6500, Math.max(d.tmin || 2700, r.temp)); d.kelvin = k; d.pick = 'k'; ops.push([d, 'temp', k]); }
     });
   });
   homeRender();
-  var chain = Promise.resolve();
-  ops.forEach(function (o) { chain = chain.then(function () { return homeSend(o[0], o[1], o[2]); }); });
+  if (DEMO || !ops.length) return;
+  api('/home/scene', { ops: ops.map(function (o) { return { provider: o[0].provider, id: o[0].id, sku: o[0].sku, action: o[1], value: o[2] }; }) })
+    .then(function (j) {
+      var bad = (j.failed || []).map(function (f) { var d = homeFind(f.device); return d ? d.name : f.device; });
+      clearTimeout(home.timer); home.timer = setTimeout(function () { homeLoad(true, bad.length ? 'Falhou: ' + bad.join(', ') : ''); }, bad.length ? 0 : 4000);
+    })
+    .catch(function (e) {
+      if (String(e.message) === '401') return;
+      if (String(e.message) !== 'HTTP 404') { homeLoad(true, 'Falhou'); return; }
+      // Worker antigo, sem cenas: envia uma ordem de cada vez
+      var chain = Promise.resolve();
+      ops.forEach(function (o) { chain = chain.then(function () { return homeSend(o[0], o[1], o[2]); }); });
+    });
 }
-function homeLoad() {
+function homeFresh() { homeLoad(true); }
+function homeLoad(fresh, msg) {
   if (!HAS_WORKER && !DEMO) return;
   homeBuild();
   if (DEMO) {
@@ -1723,10 +1770,10 @@ function homeLoad() {
       { provider: 'govee', id: '5', sku: 'x', name: 'Airplane', canBright: false, on: false, online: false }];
     homeRender(); return;
   }
-  api('/home').then(function (j) {
+  api(fresh === true ? '/home?fresh=1' : '/home').then(function (j) {
     var old = {}; (home.devices || []).forEach(function (d) { old[d.provider + ':' + d.id] = d; });
     home.devices = (j.devices || []).map(function (d) { var o = old[d.provider + ':' + d.id]; if (o) { d.pick = o.pick; d.kelvin = o.kelvin; } return d; });
-    home.err = (j.errors && j.errors.length) ? 'Erro: ' + j.errors[0].slice(0, 60) : '';
+    home.err = (j.errors && j.errors.length) ? 'Erro: ' + j.errors[0].slice(0, 60) : (msg || '');
     homeRender();
   }).catch(function (e) {
     if (String(e.message) === '401') return;
