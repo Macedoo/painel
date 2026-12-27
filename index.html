@@ -1192,7 +1192,7 @@ function foto(n) {
 }
 /* texto completo: o Worker recorta a zona do artigo e aqui ficam só parágrafos, títulos, listas, citações e fotografias */
 function artBlocks(html, base) {
-  var d = new DOMParser().parseFromString(html, 'text/html'), out = [], nimg = 0, sel = '.article-body-content, #story-body, [itemprop="articleBody"]';
+  var d = new DOMParser().parseFromString(html, 'text/html'), out = [], nimg = 0, sel = '.article-body-content, #story-body, #article_body, .articleBody, .article-body, [itemprop="articleBody"]';
   [].forEach.call(d.querySelectorAll('br'), function (x) { x.replaceWith('\n'); });
   function txt(t, s) { String(s).split('\n').forEach(function (l) { l = l.replace(/\s+/g, ' ').trim(); if (l) out.push([t, l]); }); }
   function img(im) {
@@ -1204,7 +1204,7 @@ function artBlocks(html, base) {
     [].forEach.call(node.childNodes, function (c) {
       if (c.nodeType === 3) { if (c.data.trim().length > 40) txt('p', c.data); return; }
       if (c.nodeType !== 1 || /^(SCRIPT|STYLE|ASIDE|NAV|FORM|BUTTON|IFRAME|NOSCRIPT|FOOTER|HEADER|TEMPLATE|SVG|VIDEO|AUDIO)$/i.test(c.tagName)) return;
-      if (/(^|[\s_-])(ads?|pw|paywall|share|related|newsletter|comments?)([\s_-]|$)/i.test(c.getAttribute('class') || '')) return;
+      if (/(^|[\s_-])(ads?|pw|paywall|share|related|relacionados(Div)?|newsletter|comments?|iol-comercial[\w-]*|pub-outer-wrapper)([\s_-]|$)/i.test(c.getAttribute('class') || '')) return;
       var t = c.tagName;
       if (t === 'IMG') img(c);
       else if (t === 'P') { [].forEach.call(c.querySelectorAll('img'), img); txt('p', c.textContent); }
@@ -1217,6 +1217,8 @@ function artBlocks(html, base) {
     });
   }
   var rs = [].filter.call(d.querySelectorAll(sel), function (r) { return !r.parentElement.closest(sel); });
+  // o Observador parte alguns artigos em vários blocos; nos outros jornais, o segundo bloco já é outra notícia
+  if (rs.length > 1) rs = rs[0].matches('.article-body-content') ? rs.filter(function (r) { return r.matches('.article-body-content'); }) : [rs[0]];
   (rs.length ? rs : [d.querySelector('article') || d.querySelector('main') || d.body]).forEach(walk);
   return out;
 }
