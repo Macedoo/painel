@@ -1452,11 +1452,38 @@ function spLoad(tab) {
   }
   return Promise.resolve([]);
 }
+function spToast(t, ms) { setStatus('pl', t); clearTimeout(spToast.t); if (t) spToast.t = setTimeout(function () { setStatus('pl', ''); }, ms || 4000); }
+function spNoDev(e) { return e.reason === 'NO_ACTIVE_DEVICE' || e.message === '404'; }
+function spPlayed() {
+  SPL.pending = null; sp.err = ''; sp.devT = 0; delete SPL.cache['queue||'];
+  setTimeout(function () { spPoll(); if (PG === 'mus') { spDevLoad(); if (SPL.tab === 'queue') spLibShow(); } }, 1200);
+  setTimeout(spPoll, 4000); // colunas adormecidas demoram a aparecer
+}
+/* sem body, retoma o que estava a tocar */
 function spPlay(body) {
   if (DEMO) return;
-  spApi('PUT', '/me/player/play', body).then(function () { delete SPL.cache['queue||']; setTimeout(function () { spPoll(); if (PG === 'mus' && SPL.tab === 'queue') spLibShow(); }, 900); }).catch(function (e) {
-    if (e.reason === 'NO_ACTIVE_DEVICE' || e.message === '404') { SPL.pending = body; spShowDevices(); return; }
-    sp.err = e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium para tocar' : 'Não deu para tocar. Tenta outra vez'; spRender();
+  spToast('A pôr a tocar…', 8000);
+  spApi('PUT', '/me/player/play', body).then(function () { spToast(''); spPlayed(); }).catch(function (e) {
+    if (spNoDev(e)) { spWake(body || {}); return; }
+    spToast(e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium para tocar' : e.message === 'login' ? 'Liga primeiro a tua conta Spotify' : 'Não deu para tocar. Tenta outra vez', 8000);
+  });
+}
+/* o Spotify não tem nenhum dispositivo ativo: usa o último ou o único disponível; se houver dúvida, pergunta */
+function spWake(body) {
+  spApi('GET', '/me/player/devices').then(function (j) {
+    var l = sp.devices = ((j && j.devices) || []).filter(function (d) { return d.id && !d.is_restricted; }), last = store('sp_dev'), d = l.filter(function (x) { return x.name === last; })[0] || (l.length === 1 ? l[0] : null);
+    sp.devT = Date.now(); SPL.pending = body;
+    if (d) { spPlayOn(d); return; }
+    spToast(l.length ? 'Escolhe onde queres tocar' : 'Nenhum dispositivo do Spotify disponível', 8000);
+    if (PG === 'mus') spSide(); else go('mus');
+  }).catch(function () { spToast('Não consegui listar os dispositivos. Tenta outra vez', 8000); });
+}
+function spPlayOn(d) {
+  var body = SPL.pending || {};
+  spToast('A tocar em ' + d.name + '…', 10000);
+  spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(d.id), body.uris || body.context_uri ? body : undefined).then(function () { spToast('A tocar em ' + d.name, 3000); spPlayed(); }).catch(function (e) {
+    spToast(spNoDev(e) ? d.name + ' não respondeu. Abre lá o Spotify e tenta outra vez' : e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium para tocar' : 'Não deu para tocar em ' + d.name, 10000);
+    if (PG === 'mus') spSide(); else go('mus');
   });
 }
 function spPlayItem(list, i) {
@@ -1521,7 +1548,7 @@ function spPage() {
 function spSide() {
   if (PG !== 'mus') { spPage.on = false; return; }
   var a = $('spNow'), b = $('spOut'), st = sp.state, it = st && st.item;
-  var sig = JSON.stringify([it && it.uri, it && it.name, sp.devices, st && st.device && st.device.id, SPTM, SPL.auth, (SPL.shelf || []).length]);
+  var sig = JSON.stringify([it && it.uri, it && it.name, sp.devices, st && st.device && st.device.id, SPTM, !!SPL.pending, SPL.auth, (SPL.shelf || []).length]);
   if (sig === spSide.sig && a.firstChild) return; spSide.sig = sig; clear(a); clear(b);
   var up = el('div'), tx = el('div'); tx.style.minWidth = 0;
   if (it) { add(tx, el('h3', null, it.name), el('p', null, spArtists(it)), it.album && el('p', 'ell', it.album.name)); add(up, capa(el('span', 'cv'), spImg((it.album && it.album.images) || it.images)), tx); }
@@ -1531,10 +1558,10 @@ function spSide() {
   else if (SPL.shelf && SPL.shelf.length) {
     var s = el('div', 'shelf'); SPL.shelf.slice(0, 5).forEach(function (p) { s.appendChild(capa(btn('cv', null, function () { spPlay({ context_uri: p.uri }); }, 'Tocar ' + p.name), p.img)); }); a.appendChild(s);
   }
-  b.appendChild(el('h3', null, 'Tocar em'));
+  b.appendChild(el('h3', null, SPL.pending ? 'Escolhe onde tocar' : 'Tocar em'));
   var dl = el('div', 'devs'); b.appendChild(dl);
   if (!sp.devices) dl.appendChild(el('div', 'empty', 'À procura de colunas…'));
-  else if (!sp.devices.length) dl.appendChild(el('div', 'empty', 'Nenhuma coluna. Abre o Spotify no telemóvel e toca algo na coluna.'));
+  else if (!sp.devices.length) add(dl, el('div', 'empty', 'Nenhum dispositivo. Abre a app do Spotify no tablet ou no telemóvel e procura outra vez.'), btn('btn', 'Procurar outra vez', function () { if (SPL.pending) spWake(SPL.pending); else spDevLoad(); }));
   else sp.devices.forEach(function (d) {
     var t = el('span'); add(t, document.createTextNode(d.name), el('small', null, d.is_active ? 'A tocar' : DEVT[d.type] || d.type || ''));
     dl.appendChild(add(ico(btn(d.is_active ? 'on' : '', null, function () { spTransfer(d.id); }), 'spk'), t));
@@ -1571,9 +1598,8 @@ function spShelfLoad() {
 function spCmd(method, path) {
   if (DEMO) return;
   spApi(method, path).then(function () { setTimeout(spPoll, 600); }).catch(function (e) {
-    if (e.reason === 'NO_ACTIVE_DEVICE' || e.message === '404') { spShowDevices(); return; }
-    sp.err = e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium' : 'Não deu para executar';
-    spRender(); setTimeout(spPoll, 600);
+    if (spNoDev(e)) { if (path === '/me/player/play') spWake({}); else { spToast('Nada a tocar. Escolhe uma música ou uma coluna', 6000); spPoll(); } return; }
+    spToast(e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium' : 'Não deu para executar', 6000); setTimeout(spPoll, 600);
   });
 }
 function spDevLoad() {
@@ -1587,8 +1613,9 @@ function spTransfer(id) {
   (sp.devices || []).forEach(function (d) { d.is_active = d.id === id; }); spSide();
   if (DEMO) return;
   var later = function () { sp.devT = 0; setTimeout(function () { spPoll(); if (PG === 'mus') spDevLoad(); }, 1200); };
-  if (SPL.pending) { var pb = SPL.pending; SPL.pending = null; spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), pb).then(later).catch(function () { sp.err = 'Não deu para tocar nesse dispositivo'; spRender(); }); return; }
-  spApi('PUT', '/me/player', { device_ids: [id], play: true }).then(later).catch(function () { sp.err = 'Não deu para mudar de coluna'; spRender(); });
+  var d = sp.devices.filter(function (x) { return x.id === id; })[0];
+  if (SPL.pending && d) { spPlayOn(d); return; }
+  spApi('PUT', '/me/player', { device_ids: [id], play: true }).then(later).catch(function () { spToast('Não deu para mudar de coluna', 6000); sp.devT = 0; spDevLoad(); });
 }
 function spPoll() {
   clearTimeout(sp.timer);
@@ -1632,6 +1659,7 @@ function spRender() {
     var vp = st.device ? st.device.volume_percent : null; $('spVol').hidden = vp == null;
     if (vp != null && Date.now() - (sp.volT || 0) > 3000) { $('spVolR').value = vp; spVolPaint(); }
     capa($('spArt'), spImg((it.album && it.album.images) || it.images));
+    if (st.device && st.device.name && st.is_playing) store('sp_dev', st.device.name);
     spLikeCheck(it); spLikePaint(); spTickBar();
   }
   spSide();
