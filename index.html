@@ -521,8 +521,9 @@ function go(p) {
   pgTouch();
 }
 // volta sozinho ao ecrã principal quando ninguém toca no painel
+var lastTouch = 0;
 function pgTouch() { clearTimeout(pgTimer); if (PG !== 'home') pgTimer = setTimeout(function () { go('home'); }, PG === 'fut' ? 300000 : 180000); }
-document.addEventListener('pointerdown', function () { pgTouch(); if (NV.wake) NV.wake = Date.now() + 300000; }, true);
+document.addEventListener('pointerdown', function () { lastTouch = Date.now(); pgTouch(); if (NV.wake) NV.wake = Date.now() + 300000; }, true);
 $('secX').innerHTML = I('x', 2.2);
 $('secX').addEventListener('click', function () { go('home'); });
 
@@ -2320,6 +2321,31 @@ setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(loadAgenda, 10 * 60 * 1000);
 setInterval(loadNews, 15 * 60 * 1000);
 setInterval(function () { if (!document.hidden && !isNight(new Date().getHours())) homeLoad(); }, 30 * 1000);
+
+/* ---------- versão nova ----------
+   Compara a data da página publicada com a data da que está aberta e recarrega quando há uma mais recente.
+   Só o faz no ecrã principal e sem ninguém a mexer; se não resultar, tenta a mesma versão de meia em meia hora. */
+var MYVER = Date.parse(document.lastModified) || Date.now(), upT = null;
+function checkUpdate() {
+  if (DEMO || !/^http/.test(location.protocol)) return;
+  fetch('index.html?v=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+    var v = r.ok ? Date.parse(r.headers.get('last-modified')) : 0;
+    if (v > MYVER + 1000) applyUpdate(v);
+  }).catch(function () {});
+}
+function applyUpdate(v) {
+  clearTimeout(upT);
+  if (PG !== 'home' || !$('nwM').hidden || !$('gate').hidden || spRefresh || Date.now() - lastTouch < 60000) { upT = setTimeout(function () { applyUpdate(v); }, 20000); return; }
+  var t = (store('dash_up') || '').split('|');
+  if (+t[0] === v && Date.now() - t[1] < 1800000) return;
+  store('dash_up', v + '|' + Date.now());
+  // sem localStorage não há como evitar repetições seguidas, por isso não recarrega
+  if (store('dash_up')) location.reload();
+}
+setTimeout(checkUpdate, 15000);
+setInterval(checkUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+window.addEventListener('online', checkUpdate);
 
 if (!DEMO && 'serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(function () {});

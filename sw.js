@@ -1,6 +1,6 @@
 // Service worker mínimo: guarda a página para abrir mesmo que o Wi-Fi esteja a reiniciar.
 // Vai sempre à rede primeiro, por isso as atualizações aparecem logo.
-var CACHE = 'painel-v2';
+var CACHE = 'painel-v3';
 var SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './figtree.woff2'];
 
 self.addEventListener('install', function (e) {
@@ -23,7 +23,8 @@ self.addEventListener('fetch', function (e) {
   var lib = url.hostname === 'cdnjs.cloudflare.com';
   if (!mine && !lib) return; // meteo, Worker e notícias nunca passam pela cache
   e.respondWith(
-    fetch(req).then(function (r) {
+    // confirma sempre com o servidor: sem isto, o browser pode servir a página antiga durante 10 minutos
+    fetch(mine ? new Request(req, { cache: 'no-cache' }) : req).then(function (r) {
       if (r && r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
       return r;
     }).catch(function () { return caches.match(req); })
