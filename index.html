@@ -377,6 +377,18 @@ body.night{background:#08090b}
 .e.s span{overflow:hidden;text-overflow:ellipsis}
 .e.s small{flex:none}
 .e.s.nr3 small{display:none}
+/* agenda: os eventos têm a altura que a escala lhes dá */
+.axw{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.axw .ax{height:calc(100% - .5rem);margin:.1rem 0 .4rem 2.375rem}
+.axw .e,.axw .we{min-height:0}
+.ad button{border:0;background:var(--pick);color:var(--fg)}
+.ad button i{width:.625rem;height:.625rem;background:var(--c);flex:none}
+.ad button span{display:block;padding:0;min-height:0;background:none}
+/* a linha da hora atual passa por trás do texto */
+.axw .e span,.axw .e small{position:relative;z-index:4}
+.axw .wk-g{z-index:1}
+.app.wk .nowl{z-index:0}
+.ag-c .lk{padding:0 .4rem}
 </style>
 </head>
 <body>
@@ -500,7 +512,7 @@ function go(p) {
   $('secT').textContent = p === 'home' ? '' : PAGES[p][1];
   clear($('secA'));
   if (p !== 'fut') FB.open = null;
-  if (p === 'home') { AG.view = 'hoje'; AG.day = null; }
+  if (p === 'home') { AG.view = 'dia'; AG.day = null; }
   if (p === 'agenda' || p === 'home') renderAgenda();
   if (p === 'luz') luzRender();
   if (p === 'news') newsPage();
@@ -618,7 +630,7 @@ function drawCal() {
   var lead = (first.getDay() + 6) % 7, cells = Math.ceil((lead + new Date(CL.y, CL.m + 1, 0).getDate()) / 7) * 7;
   for (var i = 0; i < cells; i++) (function (d) {
     var k = dayKey(d), ev = eventsOn(d), dots = el('i');
-    var b = btn('cl-d' + (d.getMonth() !== CL.m ? ' o' : '') + (k === tk ? ' td' : '') + (k === sel ? ' sel' : ''), null, function () { AG.day = d; if (AG.view !== 'semana') AG.view = k === tk ? 'hoje' : 'dia'; CL.y = d.getFullYear(); CL.m = d.getMonth(); renderAgenda(); }, fmtDate.format(d) + (ev.length ? ', ' + ev.length + (ev.length === 1 ? ' evento' : ' eventos') : ''));
+    var b = btn('cl-d' + (d.getMonth() !== CL.m ? ' o' : '') + (k === tk ? ' td' : '') + (k === sel ? ' sel' : ''), null, function () { AG.day = d; CL.y = d.getFullYear(); CL.m = d.getMonth(); renderAgenda(); }, fmtDate.format(d) + (ev.length ? ', ' + ev.length + (ev.length === 1 ? ' evento' : ' eventos') : ''));
     ev.slice(0, 3).forEach(function (e) { var o = el('b'); o.style.background = k === sel ? '#fff' : e.color; dots.appendChild(o); });
     g.appendChild(add(b, el('span', null, String(d.getDate())), dots));
   })(new Date(CL.y, CL.m, 1 - lead + i));
@@ -935,12 +947,12 @@ function buildEvents(srcList) {
   return { events: uniq, bad: bad };
 }
 
-var AG = { view: 'hoje', day: null, timer: null };
+var AG = { view: 'dia', day: null, timer: null };
 function sod(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
 function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 function mondayOf(d) { var x = sod(d); return addDays(x, -((x.getDay() + 6) % 7)); }
 function hrs(d) { return d.getHours() + d.getMinutes() / 60; }
-function agTouch() { clearTimeout(AG.timer); if (AG.view !== 'hoje') AG.timer = setTimeout(function () { AG.view = 'hoje'; AG.day = null; renderAgenda(); }, 180000); }
+function agTouch() { clearTimeout(AG.timer); if (AG.view !== 'dia' || AG.day) AG.timer = setTimeout(function () { AG.view = 'dia'; AG.day = null; renderAgenda(); }, 180000); }
 function agItems(ds) {
   var de = addDays(ds, 1), out = [], allday = [];
   eventsOn(ds).forEach(function (e) {
@@ -955,42 +967,64 @@ function agItems(ds) {
 }
 function agCols(out) {
   var cluster = [], cend = 0, cols;
-  function flush() { cols = []; cluster.forEach(function (it) { var c = 0; while (cols[c] !== undefined && cols[c] > it.s) c++; cols[c] = it.e; it.col = c; }); cluster.forEach(function (it) { it.n = cols.length; }); cluster = []; }
+  function flush() {
+    cols = []; cluster.forEach(function (it) { var c = 0; while (cols[c] !== undefined && cols[c] > it.s) c++; cols[c] = it.e; it.col = c; });
+    // cada evento alarga-se para as colunas livres à direita
+    cluster.forEach(function (it) { it.n = cols.length; it.w = 1; while (it.col + it.w < it.n && !cluster.some(function (o) { return o.col === it.col + it.w && o.s < it.e && o.e > it.s; })) it.w++; });
+    cluster = [];
+  }
   out.forEach(function (it) { if (cluster.length && it.s >= cend) { flush(); cend = 0; } cluster.push(it); cend = Math.max(cend, it.e); });
   flush();
   return out;
 }
-function agSplit(ds, today) { // separa o que fica na grelha do que vai para etiquetas em cima
-  var it = agItems(ds), now = new Date(), r = { timed: it.timed, tags: it.allday.map(function (e) { return { ev: e, t: e.title }; }), early: 0 };
-  if (AG.view === 'hoje' && today) {
-    var h = hrs(now), long = function (x) { return x.e - x.s >= 6; };
-    r.timed.filter(long).forEach(function (x) { if (x.ev.end > now) r.tags.push({ ev: x.ev, t: x.ev.title + (x.ev.start <= now ? ' até ' + hm(x.ev.end) : ' das ' + hm(x.ev.start) + ' às ' + hm(x.ev.end)) }); });
-    var rest = agCols(r.timed.filter(function (x) { return !long(x); }));
-    var a = Math.max(0, Math.min(Math.floor(h) - 2, 17)), b = Math.min(24, Math.max(a + 7, Math.ceil(rest.reduce(function (m, x) { return Math.max(m, x.e); }, 0))));
-    r.early = rest.filter(function (x) { return x.e <= a; }).length + r.timed.filter(function (x) { return long(x) && x.ev.end <= now; }).length;
-    r.timed = rest.filter(function (x) { return x.e > a; }); r.a = a; r.b = b;
-    r.timed.forEach(function (x) { x.s = Math.max(x.s, a); });
-  }
-  return r;
+/* Escala das horas: os eventos curtos precisam de altura para se ler o nome, por isso a hora deles estica
+   e as outras encolhem. Assim nenhum evento tapa o seguinte. Devolve y(hora) em % e a altura mínima em px. */
+function agScale(items, a, b, H, min) {
+  var p = [], seen = {}, need = [], put = function (x) { if (x >= a && x <= b && !seen[x]) { seen[x] = 1; p.push(x); } }, i;
+  for (i = a; i <= b; i++) put(i);
+  items.forEach(function (it) { put(it.s); put(it.e); });
+  p.sort(function (x, y) { return x - y; });
+  for (i = 0; i < p.length - 1; i++) need.push(0);
+  items.slice().sort(function (x, y) { return (x.e - x.s) - (y.e - y.s); }).forEach(function (it) {
+    var i0 = p.indexOf(it.s), i1 = p.indexOf(it.e), sum = 0, k; if (i0 < 0 || i1 <= i0) return;
+    for (k = i0; k < i1; k++) sum += need[k];
+    if (sum < min) for (k = i0; k < i1; k++) need[k] += (min - sum) * (p[k + 1] - p[k]) / (it.e - it.s);
+  });
+  var tot = function (u) { return need.reduce(function (s, n, k) { return s + Math.max(n, u * (p[k + 1] - p[k])); }, 0); };
+  var lo = 0, hi = H / (b - a), low = Math.min(hi, min * .4); // cada hora livre fica sempre com alguma altura
+  if (tot(low) >= H) lo = low; else for (i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (tot(mid) > H) hi = mid; else lo = mid; }
+  var at = [0], T = tot(lo);
+  need.forEach(function (n, k) { at.push(at[k] + Math.max(n, lo * (p[k + 1] - p[k]))); });
+  return { h: T, y: function (x) { var k = 0; x = Math.max(a, Math.min(b, x)); while (k < p.length - 2 && p[k + 1] < x) k++; return (at[k] + (at[k + 1] - at[k]) * (x - p[k]) / (p[k + 1] - p[k])) / T * 100; } };
 }
+function agAxis(body, items, a, b, min, now) {
+  var w = el('div', 'axw'), ax = el('div', 'ax'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); body.appendChild(add(w, ax));
+  var H = ax.clientHeight || 400, sc = agScale(items, a, b, H, min * rem + 3);
+  if (sc.h > H + 1) ax.style.height = sc.h + 'px';
+  agGrid(ax, a, b, sc, Math.max(sc.h, H), rem, now);
+  ax.y = sc.y; return ax;
+}
+
 function agRange(days, today) {
   var a = 8, b = 22, now = new Date();
   days.forEach(function (ds) { agItems(ds).timed.forEach(function (it) { a = Math.min(a, Math.floor(it.s)); b = Math.max(b, Math.ceil(it.e)); }); });
   if (today) { a = Math.min(a, Math.floor(hrs(now))); b = Math.max(b, Math.min(24, Math.ceil(hrs(now)) + 1)); }
   return [Math.max(0, a), Math.min(24, Math.max(b, a + 6))];
 }
-function agGrid(ax, a, b, now) {
-  var step = b - a > 9 ? 2 : 1; // com `now`, esconde a hora que ficaria por baixo da etiqueta da hora atual
+function agGrid(ax, a, b, sc, H, rem, now) {
+  var step = b - a > 9 ? 2 : 1, last = -99, ny = now == null ? -99 : sc.y(now) / 100 * H;
   for (var h = a; h <= b; h += step) {
-    var l = el('div', 'hr' + (h === b ? ' f' : '') + (now != null && now > h - .1 * step && now - h < .45 * step ? ' h' : '')); l.style.top = ((h - a) / (b - a) * 100) + '%';
-    if (h < b) l.appendChild(el('span', null, pad(h % 24))); ax.appendChild(l);
+    var y = sc.y(h) / 100 * H, l = el('div', 'hr' + (h === b ? ' f' : '')); l.style.top = sc.y(h) + '%';
+    // sem espaço, ou por baixo da etiqueta da hora atual, a hora não se escreve
+    if (h < b && y - last > 1.05 * rem && (y + 1.15 * rem < ny - .7 * rem || y + .2 * rem > ny + .7 * rem)) { l.appendChild(el('span', null, pad(h % 24))); last = y; }
+    ax.appendChild(l);
   }
 }
-function agPlace(node, it, a, b) {
-  node.style.top = ((it.s - a) / (b - a) * 100) + '%';
-  node.style.height = 'calc(' + ((it.e - it.s) / (b - a) * 100) + '% - 1px)';
+function agPlace(node, it, y) {
+  node.style.top = y(it.s) + '%';
+  node.style.height = 'calc(' + (y(it.e) - y(it.s)) + '% - 3px)';
   node.style.left = 'calc(' + (it.col * 100 / it.n) + '% + .1rem)';
-  node.style.width = 'calc(' + (100 / it.n) + '% - .2rem)';
+  node.style.width = 'calc(' + (100 * it.w / it.n) + '% - .2rem)';
   node.style.setProperty('--c', it.ev.color);
   node.type = 'button';
   node.addEventListener('click', function () { openEvent(it.ev); });
@@ -1000,8 +1034,14 @@ function agMarkShort(ax, sel) {
   [].forEach.call(ax.querySelectorAll(sel), function (n) { if (n.offsetHeight < lim) n.classList.add('s'); });
 }
 function agNow(ax, a, b) {
-  var h = hrs(new Date()); if (h < a || h > b) return;
-  var l = el('div', 'nowl'); l.style.top = ((h - a) / (b - a) * 100) + '%'; l.appendChild(el('b', null, pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()))); ax.appendChild(l);
+  var d = new Date(), h = hrs(d); if (h < a || h > b) return;
+  var l = el('div', 'nowl'); l.style.top = ax.y(h) + '%'; l.appendChild(el('b', null, hm(d))); ax.appendChild(l);
+}
+/* só há deslocamento em dias muito cheios: começa perto da hora atual e depois respeita quem mexeu */
+function agScroll(ax, key, now) {
+  var w = ax.parentNode; if (w.scrollHeight <= w.clientHeight + 2) return;
+  w.scrollTop = AG.sk === key ? AG.st : now == null ? 0 : ax.y(now) / 100 * w.scrollHeight - w.clientHeight * .35;
+  AG.sk = key; AG.st = w.scrollTop; w.addEventListener('scroll', function () { AG.st = w.scrollTop; });
 }
 function openEvent(e) {
   var b = $('nwB'), hd = el('div', 'md-h'), full = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }); clear(b);
@@ -1010,25 +1050,24 @@ function openEvent(e) {
   mdOpen();
 }
 function agDay(body, ds, isToday) {
-  var it = agSplit(ds, isToday), r = it.b ? [it.a, it.b] : agRange([ds], isToday), a = r[0], b = r[1], now = new Date();
-  if (it.tags.length || it.early) {
+  var it = agItems(ds), r = agRange([ds], isToday), a = r[0], b = r[1], now = new Date();
+  if (it.allday.length) {
     var ad = el('div', 'ad');
-    it.tags.forEach(function (x) { var c = el('span'); c.style.setProperty('--c', x.ev.color); ad.appendChild(add(c, el('i'), el('span', 'ell', x.t))); c.lastChild.style.cssText = 'padding:0;min-height:0;background:none;display:block'; });
-    if (it.early) ad.appendChild(btn('', it.early + (it.early === 1 ? ' evento mais cedo' : ' eventos mais cedo'), function () { AG.view = 'dia'; AG.day = ds; renderAgenda(); agTouch(); }));
+    it.allday.forEach(function (e) { var c = btn('', null, function () { openEvent(e); }); c.style.setProperty('--c', e.color); ad.appendChild(add(c, el('i'), el('span', 'ell', e.title))); });
     body.appendChild(ad);
   }
-  var ax = el('div', 'ax'); body.appendChild(ax);
-  agGrid(ax, a, b, isToday ? hrs(now) : null);
-  if (!it.timed.length && !it.tags.length) { var em = el('div', 'empty', it.early ? 'Sem mais eventos hoje.' : 'Sem eventos.'); em.style.cssText = 'position:absolute;left:.3rem;top:1.6rem'; ax.appendChild(em); }
+  var ax = agAxis(body, it.timed, a, b, 1.7, isToday ? hrs(now) : null);
+  if (!it.timed.length && !it.allday.length) { var em = el('div', 'empty', 'Sem eventos.'); em.style.cssText = 'position:absolute;left:.3rem;top:1.6rem'; ax.appendChild(em); }
   it.timed.forEach(function (x) {
-    var e = x.ev, n = el('button', 'e' + (isToday && e.end <= now ? ' past' : ''));
-    if (x.n > 2) n.className += ' nr3';
-    agPlace(n, x, a, b);
-    add(n, el('span', null, e.title), el('small', null, (e.start < ds ? '…' : hm(e.start)) + (x.n > 1 && x.e - x.s < 1.5 ? '' : ' – ' + hm(e.end))));
+    var e = x.ev, n = el('button', 'e' + (isToday && e.end <= now ? ' past' : '')), f = x.w / x.n;
+    if (f < .4) n.className += ' nr3';
+    agPlace(n, x, ax.y);
+    add(n, el('span', null, e.title), el('small', null, (e.start < ds ? '…' : hm(e.start)) + (f < .7 && x.e - x.s < 4 ? '' : ' – ' + hm(e.end))));
     ax.appendChild(n);
   });
   agMarkShort(ax, '.e');
   if (isToday) agNow(ax, a, b);
+  agScroll(ax, dayKey(ds), isToday ? hrs(now) : null);
 }
 function agWeek(body, mon) {
   var days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return addDays(mon, i); }), tk = dayKey(new Date()), now = new Date();
@@ -1040,14 +1079,15 @@ function agWeek(body, mon) {
     ad.appendChild(cell);
   });
   body.appendChild(hd); if (any) body.appendChild(ad);
-  var ax = el('div', 'ax'), g = el('div', 'wk-g'); body.appendChild(ax);
-  agGrid(ax, a, b); ax.appendChild(g);
+  var all = [], has = days.some(function (d) { return dayKey(d) === tk; }); days.forEach(function (d) { all = all.concat(agItems(d).timed); });
+  var ax = agAxis(body, all, a, b, 1.4, has ? hrs(now) : null), g = el('div', 'wk-g'); ax.appendChild(g);
   days.forEach(function (d) {
     var col = el('div', 'wk-c' + (dayKey(d) === tk ? ' t' : '')); g.appendChild(col);
-    agItems(d).timed.forEach(function (x) { var n = el('button', 'we' + (dayKey(d) === tk && x.ev.end <= now ? ' past' : ''), x.ev.title); agPlace(n, x, a, b); col.appendChild(n); });
+    agItems(d).timed.forEach(function (x) { var n = el('button', 'we' + (dayKey(d) === tk && x.ev.end <= now ? ' past' : ''), x.ev.title); agPlace(n, x, ax.y); col.appendChild(n); });
   });
   agMarkShort(ax, '.we');
-  if (days.some(function (d) { return dayKey(d) === tk; })) agNow(ax, a, b);
+  if (has) agNow(ax, a, b);
+  agScroll(ax, 'sem' + dayKey(mon), has ? hrs(now) : null);
 }
 function agHeader() {
   var h = $('agHead'), today = sod(new Date()), day = AG.day || today, title, sub; clear(h);
@@ -1059,8 +1099,10 @@ function agHeader() {
     title = df === 0 ? 'Hoje' : df === 1 ? 'Amanhã' : df === -1 ? 'Ontem' : cap(new Intl.DateTimeFormat('pt-PT', { weekday: 'long' }).format(day).replace('-feira', ''));
     sub = day.getDate() + ' ' + MES3[day.getMonth()];
   }
-  var c = el('div', 'ag-c'), mv = function (n) { return function () { if (AG.view === 'hoje') AG.view = 'dia'; AG.day = addDays(day, n * (AG.view === 'semana' ? 7 : 1)); renderAgenda(); agTouch(); }; };
-  c.appendChild(seg([['hoje', 'Hoje'], ['dia', 'Dia'], ['semana', 'Semana']], AG.view, function (v) { AG.day = v === 'hoje' ? null : AG.day || today; AG.view = v; renderAgenda(); agTouch(); }));
+  var c = el('div', 'ag-c'), mv = function (n) { return function () { AG.day = addDays(day, n * (AG.view === 'semana' ? 7 : 1)); renderAgenda(); agTouch(); }; };
+  // "Hoje" só aparece quando se está noutro dia ou noutra semana, para voltar
+  if (AG.view === 'semana' ? dayKey(mondayOf(day)) !== dayKey(mondayOf(today)) : dayKey(day) !== dayKey(today)) c.appendChild(btn('lk', 'Hoje', function () { AG.day = null; renderAgenda(); agTouch(); }, 'Voltar a hoje'));
+  c.appendChild(seg([['dia', 'Dia'], ['semana', 'Semana']], AG.view, function (v) { AG.view = v; renderAgenda(); agTouch(); }));
   add(c, ibt('l', 'Anterior', mv(-1), 'bd'), ibt('r', 'Seguinte', mv(1), 'bd'));
   add(h, head(title, sub).firstChild, c);
 }
