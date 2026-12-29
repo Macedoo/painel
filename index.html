@@ -296,6 +296,9 @@ input.tom::-webkit-slider-thumb{width:2.25rem;height:2.25rem;margin-top:0;box-sh
 .sctl .ib{height:max(44px,2.75rem)}
 .sctl .big{width:3rem;height:3rem;border-radius:50%;background:var(--play);color:#fff}
 .sctl .big svg,.sctl .f svg{width:1.25rem;height:1.25rem}
+.sbar.last .sctl>:not(.big),.sbar.last .sprg{display:none}
+.sbar .slast{display:none;text-align:center;font-size:.875rem;color:var(--mut);margin-top:.35rem}
+.sbar.last .slast{display:block}
 .sctl .tgl{color:var(--mut)}.sctl .tgl.on{color:var(--acc)}
 .sctl .one{position:relative}
 .sctl .one:after{content:"1";position:absolute;right:.35rem;top:.25rem;font-size:.75rem;font-weight:700}
@@ -639,7 +642,7 @@ function nvRender() {
   if (WXD) { var d = WXD.daily, k = -1; d.time.forEach(function (x, i) { if (x === dayKey(day)) k = i; }); if (k >= 0) cell('Tempo de ' + nm, Math.round(d.temperature_2m_min[k]) + '° a ' + Math.round(d.temperature_2m_max[k]) + '°', wxOf(k).text); }
   var f = FB.fav ? fbNight() : null;
   if (f) { var b = el('b'), pre = f.state === 'pre'; add(b, fbImg(f.h.logo), el('span', null, f.h.name + ' ' + (pre ? '–' : fbRes(f)) + ' ' + f.a.name), fbImg(f.a.logo)); cell(pre ? 'Próximo jogo, ' + fbWhen(f) : f.state === 'in' ? 'Ao vivo, ' + fbMin(f) : 'Último resultado', b, fbComp(f.comp).name); }
-  var bt = el('div', 'bt'), st = sp.state, it = st && st.item, bed = bedDev();
+  var bt = el('div', 'bt'), st = sp.state, it = st && !st.last && st.item, bed = bedDev();
   if (it) bt.appendChild(ico(btn('', null, spToggle, st.is_playing ? 'Pausar' : 'Tocar'), st.is_playing ? 'pause' : 'play', 1, 2)).appendChild(el('span', 'ell', it.name + (st.is_playing && SPT ? ', para daqui a ' + Math.max(1, Math.round((SPT - Date.now()) / 60000)) + ' min' : '')));
   if (bed) add(bt, add(btn(bed.on ? 'on' : '', null, function () { homeToggle(bed); }), el('i'), document.createTextNode(bed.name + (bed.on ? (bed.canBright ? ' ' + pctOf(bed) + '%' : ' ligadas') : ' desligadas'))));
   bt.appendChild(ico(btn('', null, function () { homeScene(ALL_OFF); }), 'pow', 2)).appendChild(document.createTextNode('Apagar tudo'));
@@ -1531,7 +1534,7 @@ function spBuild() {
     '<div class="smsg" id="spLogin">' + I('mus') + '<span>Liga a tua conta do Spotify para veres e controlares o que está a tocar.</span><button type="button" class="btn p" id="spLoginBtn">Ligar ao Spotify</button></div>' +
     '<div class="smsg" id="spIdle" hidden>' + I('mus') + '<span>Nada a tocar. Escolhe uma coluna ou começa por uma playlist.</span><button type="button" class="btn" id="spLib0">Abrir a biblioteca</button><button type="button" class="btn p" id="spPick0">Escolher onde tocar</button></div>' +
     '<div class="sbar" id="spPlay" hidden><div class="sinf"><button type="button" class="cv" id="spArt" aria-label="Abrir a música"></button><button type="button" class="nm" id="spNm"><b class="ell" id="spTitle"></b><span class="ell" id="spArtist"></span></button></div>' +
-    '<div><div class="sctl"></div><div class="sprg"><span id="spT0"></span><input type="range" id="spSeek" min="0" max="1000" aria-label="Posição na faixa"><span id="spT1"></span></div></div>' +
+    '<div><div class="sctl"></div><div class="sprg"><span id="spT0"></span><input type="range" id="spSeek" min="0" max="1000" aria-label="Posição na faixa"><span id="spT1"></span></div><div class="slast">Última música tocada</div></div>' +
     '<div class="svol"><button type="button" class="lk" id="spDev">' + I('spk') + '<span class="ell"></span></button><div class="vl" id="spVol"><input type="range" id="spVolR" min="0" max="100" aria-label="Volume"><span id="spVolN"></span></div></div></div>';
   var ctl = document.querySelector('.sctl'), on = function (id, fn) { $(id).addEventListener('click', fn); };
   sp.heart = ibt('heart', 'Gostar desta música', spLike, 'hrt'); document.querySelector('.sinf').appendChild(sp.heart);
@@ -1555,8 +1558,40 @@ function spBuild() {
     spCmd('PUT', '/me/player/seek?position_ms=' + st.progress_ms);
   });
 }
+/* última música tocada: fica na barra quando o Spotify já não tem nada ativo */
+var SPU = null; try { SPU = JSON.parse(store('sp_last')); } catch (e) {}
+function spLastSave(it, ctx, t) {
+  var a = it.album, novo = !SPU || !SPU.item || SPU.item.uri !== it.uri;
+  if (!novo && t - SPU.t < 60000) return;
+  SPU = { t: t, ctx: ctx && ctx.uri || '', item: { uri: it.uri, name: it.name, duration_ms: it.duration_ms, artists: it.artists && it.artists.map(function (x) { return { name: x.name }; }), album: a && { name: a.name, images: a.images }, images: it.images, show: it.show && { name: it.show.name } } };
+  store('sp_last', JSON.stringify(SPU));
+}
+/* o histórico do Spotify apanha o que se ouviu noutro aparelho com o painel desligado */
+function spLastHist(h) {
+  var t = h && h.track && Date.parse(h.played_at);
+  if (!t || !h.track.uri || (SPU && t <= SPU.t)) return;
+  spLastSave(h.track, h.context, t);
+  if (!sp.state || sp.state.last) { sp.state = null; spLastFill(); spRender(); }
+}
+function spLastFill() {
+  if (!SPU || !SPU.item) return;
+  if (!sp.state) sp.state = { last: true, is_playing: false, progress_ms: 0, item: SPU.item };
+  else if (!sp.state.item) sp.state.item = SPU.item;
+}
+function spLastBody() {
+  var u = SPU.item.uri;
+  return /^spotify:(playlist|album):/.test(SPU.ctx) ? { context_uri: SPU.ctx, offset: { uri: u } } : { uris: [u] };
+}
+/* se a música já não estiver na playlist ou no álbum, toca só a música */
+function spPut(path, body) {
+  return spApi('PUT', path, body).catch(function (e) {
+    if (!body || !body.offset || spNoDev(e) || !/^(400|403)$/.test(e.message) || e.reason === 'PREMIUM_REQUIRED') throw e;
+    return spApi('PUT', path, { uris: [body.offset.uri] });
+  });
+}
 function spToggle() {
   var st = sp.state, playing = !!(st && st.is_playing);
+  if (st && st.last) { spPlay(spLastBody()); return; }
   if (st) { st.progress_ms = spPos(); st.is_playing = !playing; sp.t = Date.now(); spRender(); }
   spCmd('PUT', playing ? '/me/player/pause' : '/me/player/play');
 }
@@ -1635,7 +1670,7 @@ function spPlayed() {
 function spPlay(body) {
   if (DEMO) return;
   spToast('A pôr a tocar…', 8000);
-  spApi('PUT', '/me/player/play', body).then(function () { spToast(''); spPlayed(); }).catch(function (e) {
+  spPut('/me/player/play', body).then(function () { spToast(''); spPlayed(); }).catch(function (e) {
     if (spNoDev(e)) { spWake(body || {}); return; }
     spToast(e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium para tocar' : e.message === 'login' ? 'Liga primeiro a tua conta Spotify' : 'Não deu para tocar. Tenta outra vez', 8000);
   });
@@ -1653,7 +1688,7 @@ function spWake(body) {
 function spPlayOn(d) {
   var body = SPL.pending || {};
   spToast('A tocar em ' + d.name + '…', 10000);
-  spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(d.id), body.uris || body.context_uri ? body : undefined).then(function () { spToast('A tocar em ' + d.name, 3000); spPlayed(); }).catch(function (e) {
+  spPut('/me/player/play?device_id=' + encodeURIComponent(d.id), body.uris || body.context_uri ? body : undefined).then(function () { spToast('A tocar em ' + d.name, 3000); spPlayed(); }).catch(function (e) {
     spToast(spNoDev(e) ? d.name + ' não respondeu. Abre lá o Spotify e tenta outra vez' : e.reason === 'PREMIUM_REQUIRED' ? 'Precisa de Spotify Premium para tocar' : 'Não deu para tocar em ' + d.name, 10000);
     if (PG === 'mus') spSide(); else go('mus');
   });
@@ -1720,10 +1755,10 @@ function spPage() {
 function spSide() {
   if (PG !== 'mus') { spPage.on = false; return; }
   var a = $('spNow'), b = $('spOut'), st = sp.state, it = st && st.item;
-  var sig = JSON.stringify([it && it.uri, it && it.name, sp.devices, st && st.device && st.device.id, SPTM, !!SPL.pending, SPL.auth, (SPL.shelf || []).length]);
+  var sig = JSON.stringify([it && it.uri, it && it.name, st && st.last, sp.devices, st && st.device && st.device.id, SPTM, !!SPL.pending, SPL.auth, (SPL.shelf || []).length]);
   if (sig === spSide.sig && a.firstChild) return; spSide.sig = sig; clear(a); clear(b);
   var up = el('div'), tx = el('div'); tx.style.minWidth = 0;
-  if (it) { add(tx, el('h3', null, it.name), el('p', null, spArtists(it)), it.album && el('p', 'ell', it.album.name)); add(up, capa(el('span', 'cv'), spImg((it.album && it.album.images) || it.images)), tx); }
+  if (it) { add(tx, st.last && el('p', null, 'Última música tocada'), el('h3', null, it.name), el('p', null, spArtists(it)), it.album && el('p', 'ell', it.album.name)); add(up, capa(el('span', 'cv'), spImg((it.album && it.album.images) || it.images)), tx); }
   else up.appendChild(el('div', 'empty', 'Nada a tocar. Escolhe uma música ou playlist ao lado.'));
   a.appendChild(up);
   if (SPL.auth) a.appendChild(btn('btn', 'Autorizar playlists e mais ouvidas', spLogin));
@@ -1748,6 +1783,7 @@ function spRecentShelf() {
     spLoad('playlists').catch(function () { return []; })
   ]).then(function (r) {
     var items = (r[0] && r[0].items) || [], pls = {}, ctx = [], seen = {};
+    spLastHist(items[0]);
     (r[1] || []).forEach(function (p) { pls[p.uri] = p; });
     items.forEach(function (it) {
       var c = it.context; if (!c || !c.uri || seen[c.uri] || !/^spotify:(playlist|album|artist):/.test(c.uri)) return;
@@ -1793,14 +1829,15 @@ function spPoll() {
   clearTimeout(sp.timer);
   if (DEMO || !spLoggedIn()) { spRender(); return; }
   var wait = 15000;
-  spApi('GET', '/me/player').then(function (j) {
+  spApi('GET', '/me/player?additional_types=track,episode').then(function (j) {
+    if (j && j.item && j.item.uri && (j.is_playing || !SPU || !SPU.item || SPU.item.uri !== j.item.uri)) spLastSave(j.item, j.context, Date.now());
     sp.state = j; sp.t = Date.now(); sp.err = '';
     wait = j && j.is_playing ? 5000 : 15000;
   }).catch(function (e) {
     if (e.message === 'login') sp.state = null;
     else if (e.message !== '401') { sp.err = 'Spotify sem ligação'; wait = 30000; }
   }).then(function () {
-    spRender();
+    spLastFill(); spRender();
     if (isNight(new Date().getHours())) wait = Math.max(wait, 60000);
     sp.timer = setTimeout(spPoll, document.hidden ? 60000 : wait);
   });
@@ -1822,6 +1859,7 @@ function spRender() {
   if (li && !DEMO) spShelfLoad();
   setStatus('sp', sp.err || '');
   if (view === 'play') {
+    $('spPlay').classList.toggle('last', !!st.last);
     $('spTitle').textContent = it.name || '';
     $('spArtist').textContent = spArtists(it) + (it.album && it.album.name ? ', ' + it.album.name : '');
     $('spDev').lastChild.textContent = st.device && st.device.name ? st.device.name : 'Escolher coluna';
@@ -1852,7 +1890,7 @@ function spStart() {
     sp.state = { is_playing: true, progress_ms: 70000, device: { name: 'Coluna da sala', volume_percent: 40 }, item: { name: 'Música de exemplo', duration_ms: 214000, artists: [{ name: 'Artista de exemplo' }], album: { images: [] } } };
     sp.t = Date.now(); spRender();
   } else {
-    spExchange().then(function () { spRender(); spPoll(); });
+    spExchange().then(function () { spLastFill(); spRender(); spPoll(); });
   }
   setInterval(spTickBar, 1000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !DEMO && spLoggedIn()) spPoll(); });
