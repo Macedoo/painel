@@ -1251,7 +1251,8 @@ function cleanText(t) {
   var raw = String(t).replace(/<!\[CDATA\[|\]\]>/g, ''), s = new DOMParser().parseFromString(raw, 'text/html').documentElement.textContent || '';
   // a CNN Portugal manda o HTML codificado duas vezes
   if (/<\/[a-z]+>|&#?\w+;/i.test(s)) s = new DOMParser().parseFromString(s, 'text/html').documentElement.textContent || '';
-  return s.replace(/\s+/g, ' ').trim();
+  // o zerozero deixa marcas do género {TEAM_LINK|9|FC Porto} nos resumos
+  return s.replace(/\{[A-Z_]+\|[^{}|]*\|([^{}]*)\}/g, '$1').replace(/\s+/g, ' ').trim();
 }
 function nodeText(node, tag) { var n = node.getElementsByTagName(tag)[0]; return n ? n.textContent : ''; }
 
@@ -1385,8 +1386,8 @@ function openNews(n, art) {
   if (art) artShow(b, n, art); else if (n.desc) b.appendChild(el('p', null, n.desc));
   var ft = el('div', 'md-f'), msg = el('span', null, (i >= 0 ? (i + 1) + ' de ' + N + '. ' : '') + (art ? 'Fecha sozinha após 5 min sem toques.' : 'Fecha sozinha em 90 s.')); ft.appendChild(msg);
   if (n.link && art && !art.free) ft.appendChild(siteLink(n, 'btn', 'Abrir no site'));
-  // a SIC Notícias só abre os artigos a um browser: fica o resumo
-  if (n.link && !art && /^https:\/\/([^\/]+\.)?sicnoticias\.pt\//.test(n.link)) { msg.textContent += ' A SIC Notícias só mostra o texto no site.'; ft.appendChild(siteLink(n, 'btn', 'Abrir no site')); }
+  // a SIC Notícias e o zerozero só abrem os artigos a um browser: fica o resumo
+  if (n.link && !art && /^https:\/\/([^\/]+\.)?(sicnoticias|zerozero)\.pt\//.test(n.link)) { msg.textContent += (/zerozero/.test(n.link) ? ' O zerozero' : ' A SIC Notícias') + ' só mostra o texto no site.'; ft.appendChild(siteLink(n, 'btn', 'Abrir no site')); }
   else if (n.link && !art) {
     var ac = el('div', 'md-a'), go1 = btn('btn p', 'Ler notícia completa', function () {
       if (go1.disabled) return;
