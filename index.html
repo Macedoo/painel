@@ -189,11 +189,14 @@ input.tom::-webkit-slider-thumb{width:2.25rem;height:2.25rem;margin-top:0;box-sh
 #pgFut{grid-template-columns:13.25rem minmax(0,1fr) 25rem}
 .comps{padding:.5rem;overflow-y:auto;gap:.1rem}
 .comps button{display:flex;align-items:center;gap:.55rem;min-height:max(44px,2.75rem);flex:none;padding:0 .6rem;border-radius:.625rem;font-size:.9375rem;font-weight:600}
-.comps button .ell{flex:1}
+.comps button .ell{flex:1;white-space:normal;line-height:1.15;text-align:left}
 .comps button.on{background:var(--play);color:#fff}
 .fb-ci{width:1.25rem;height:1.25rem;object-fit:contain;flex:none}
 .fbl{padding:.5rem}
 .fb-body{flex:1;min-height:0;overflow-y:auto}
+.fb-lg{position:relative;width:2.25rem;height:2.25rem;flex:none;border-radius:.5rem;background:#3a444d;overflow:hidden;display:grid;place-items:center;font-size:1.375rem;line-height:1}
+.lgi{position:absolute;left:8%;top:8%;width:84%;height:84%;object-fit:contain}
+.br{filter:brightness(0) invert(1)}
 .fb-g{display:flex;align-items:center;gap:.5rem;font-size:.875rem;font-weight:600;color:var(--mut);padding:.7rem .5rem .35rem}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) 2.75rem;align-items:center;border-top:1px solid var(--line)}
 .fr.sel{background:var(--pick);border-radius:.5rem;border-color:transparent}
@@ -216,10 +219,11 @@ input.tom::-webkit-slider-thumb{width:2.25rem;height:2.25rem;margin-top:0;box-sh
 .ev>span:first-child{color:var(--mut)}
 .ev i{width:.625rem;height:.625rem;border-radius:50%}
 .ev i.cd{border-radius:.1rem;height:.85rem}
-.sts{display:flex;flex-direction:column;gap:.7rem;padding-top:.6rem;flex:none}
-.sts div{display:flex;justify-content:space-between;font-size:.9375rem;font-weight:700}
+.sts{display:flex;flex-direction:column;gap:.45rem;padding-top:.7rem;flex:1 1 auto;min-height:0;overflow-y:auto}
+.sts section{flex:none}
+.sts div{line-height:1.3;display:flex;justify-content:space-between;font-size:.9375rem;font-weight:700}
 .sts div span{font-weight:400;color:var(--mut)}
-.sts p{display:flex;gap:.1875rem;height:.5rem;border-radius:.25rem;overflow:hidden;margin-top:.3rem}
+.sts p{display:flex;gap:.1875rem;height:.375rem;border-radius:.25rem;overflow:hidden;margin-top:.2rem}
 .sts p i:last-child{flex:1}
 .est{font-size:.875rem;color:var(--mut);padding:.6rem 0 .4rem;flex:none}
 .fbd .seg button{font-size:.875rem;overflow:hidden}
@@ -358,6 +362,23 @@ input.tom::-webkit-slider-thumb{width:2.25rem;height:2.25rem;margin-top:0;box-sh
 .gate input{flex:none}
 .gate p{font-size:1.0625rem;line-height:1.45}
 .gate small{color:#ffb3ab;font-size:.9375rem;min-height:1.2em}
+/* avisos de futebol */
+.av{position:fixed;left:50%;top:.75rem;width:36rem;margin-left:-18rem;z-index:11;display:flex;flex-direction:column;gap:.5rem}
+.av-c{display:flex;align-items:center;gap:.25rem;padding-right:.5rem;border-radius:1rem;background:#2b333b;border:1px solid var(--line2);box-shadow:0 .75rem 2rem #000a;animation:av .35s ease-out}
+.av-c.g{border-width:.1875rem}
+.av-b{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;min-height:5rem;padding:.6rem .5rem .6rem 1.1rem;text-align:left}
+.av-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}
+.av-t b{font-size:1.375rem;line-height:1.2}
+.av-t small{font-size:1rem;color:var(--mut)}
+.av-r{display:flex;align-items:center;gap:.6rem;flex:none}
+.av-r b{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.av-r img{width:2.75rem;height:2.75rem;object-fit:contain}
+@keyframes av{from{transform:translateY(-1.5rem);opacity:0}}
+.night .av{left:auto;right:3.5rem;top:3.5rem;margin:0;width:28rem}
+.night .av-c{background:#111417;border:1px solid #2a2e33!important;box-shadow:none;color:#aab8c4}
+.night .av-t b{font-size:1.1875rem}
+.night .av-r b{font-size:1.5rem}
+.night .av-r img{width:2rem;height:2rem;opacity:.7}
 /* noite */
 body.night{background:#08090b}
 .night .app,.night .status{visibility:hidden}
@@ -426,6 +447,7 @@ body.night{background:#08090b}
 <div class="status" id="status" role="status"></div>
 <div class="nw-m" id="nwM" hidden><div class="md" id="nwB" role="dialog" aria-modal="true"></div></div>
 <div class="nv" id="nv" hidden></div>
+<div class="av" id="av" role="status" aria-live="polite"></div>
 
 <div class="gate" id="gate" hidden>
   <form id="gateForm" autocomplete="off">
@@ -2000,21 +2022,22 @@ function homeLoad(fresh, msg) {
 
 /* ---------- Futebol (resultados ao vivo, favoritos, classificações) ---------- */
 var FB_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
-var FB_LG = 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/';
+
 var FB_COMPS = [
-  { code: 'por.1', name: 'Liga Portugal', logo: 14, table: 1 },
-  { code: 'por.taca.portugal', name: 'Taça de Portugal', emoji: '🏆' },
-  { code: 'uefa.champions', name: 'Champions League', logo: 2, table: 1 },
-  { code: 'uefa.europa', name: 'Liga Europa', logo: 2310, table: 1 },
-  { code: 'uefa.europa.conf', name: 'Conference League', logo: 20296, table: 1 },
-  { code: 'eng.1', name: 'Premier League', logo: 23, table: 1 },
-  { code: 'esp.1', name: 'La Liga', logo: 15, table: 1 },
-  { code: 'ita.1', name: 'Serie A', logo: 12, table: 1 },
-  { code: 'ger.1', name: 'Bundesliga', logo: 10, table: 1 },
-  { code: 'fra.1', name: 'Ligue 1', logo: 9, table: 1 },
-  { code: 'ned.1', name: 'Eredivisie', table: 1, emoji: '⚽' },
-  { code: 'uefa.nations', name: 'Liga das Nações', logo: 2395, table: 1 },
-  { code: 'fifa.worldq.uefa', name: 'Qualificação Mundial', logo: 67, table: 1 }
+  { code: 'por.1', name: "Liga Portugal Betclic", table: 1 },
+  { code: 'por.taca.portugal', name: "Taça de Portugal", emoji: '🏆' },
+  { code: 'por.taca.liga', name: "Allianz Cup", emoji: '🏆', so: 1 },
+  { code: 'uefa.champions', name: "Champions League", table: 1 },
+  { code: 'uefa.europa', name: "Europa League", table: 1 },
+  { code: 'uefa.europa.conf', name: "Conference League", table: 1 },
+  { code: 'eng.1', name: "Premier League", table: 1 },
+  { code: 'esp.1', name: "LALIGA EA Sports", table: 1 },
+  { code: 'ita.1', name: "Serie A Enilive", table: 1 },
+  { code: 'ger.1', name: "Bundesliga", table: 1 },
+  { code: 'fra.1', name: "Ligue 1 McDonald's", table: 1 },
+  { code: 'ned.1', name: "VriendenLoterij Eredivisie", table: 1, emoji: '⚽' },
+  { code: 'uefa.nations', name: "Liga das Nações", table: 1 },
+  { code: 'fifa.worldq.uefa', name: 'Qualificação Mundial', table: 1 }
 ];
 var FB = { days: {}, logo: {}, tables: {}, sched: {}, fav: null, sel: { tab: 'jogos', filter: 'all', day: 0, tcomp: 'por.1' }, open: null, openEv: null, stats: {}, built: false, timer: null, loading: {} };
 
@@ -2037,29 +2060,260 @@ function fbToggleTeam(id) {
   fbFavSave(); fbRender(); if (PG === 'fut') fbPop();
 }
 
+/* ---- Nomes e emblemas atuais (não vêm da ESPN): id da ESPN|nome|ficheiro na Wikipédia|artigo ----
+   Se um clube mudar de emblema e o ficheiro desaparecer, a página procura o novo no artigo. */
+var FB_EMB = {};
+'437|FC Porto|en/f/f1/FC_Porto.svg\n1929|Benfica|en/a/a2/SL_Benfica_logo.svg|S.L. Benfica\n2250|Sporting|en/9/97/Sporting_Clube_de_Portugal_logo_%282026%29.svg|Sporting CP\n12215|Santa Clara|en/3/37/C.D._Santa_Clara_logo.svg|C.D. Santa Clara\n2994|SC Braga|en/7/79/S.C._Braga_logo.svg|S.C. Braga\n3699|Gil Vicente|en/6/60/Gil_Vicente_F.C._logo.svg|Gil Vicente F.C.\n15784|Arouca|en/9/9a/F.C._Arouca_logo.svg|F.C. Arouca\n21607|Académico de Viseu|commons/9/9f/A.C._Viseu.svg|Académico de Viseu F.C.\n21613|Alverca|en/f/f5/F.C._Alverca_logo.svg|F.C. Alverca\n12698|Famalicão|en/0/0e/F.C._Famalic%C3%A3o_logo.svg|F.C. Famalicão\n3472|Nacional|en/9/90/C.D._Nacional_logo.svg|C.D. Nacional\n3696|Moreirense|en/1/1b/Moreirense_Futebol_Clube_logo.svg|Moreirense F.C.\n5309|Vitória SC|en/d/d5/Vit%C3%B3ria_Guimar%C3%A3es.svg|Vitória S.C.\n21610|Estrela da Amadora|commons/0/08/S%C3%ADmbolo_Estrela_da_Amadora.svg|C.F. Estrela da Amadora\n3822|Rio Ave|en/0/0c/Rio_Ave_FC_logo.svg|Rio Ave F.C.\n21581|Casa Pia|en/6/68/Casa_Pia_A.C._logo.svg|Casa Pia A.C.\n552|Marítimo|en/3/30/C.S._Mar%C3%ADtimo_logo.svg|C.S. Marítimo\n12216|Estoril Praia|en/9/94/GD_Estoril_Praia_logo.svg|G.D. Estoril Praia\n21615|Torreense|en/d/dc/S.C.U._Torreense_logo.svg|S.C.U. Torreense\n83|Barcelona|en/4/47/FC_Barcelona_%28crest%29.svg|FC Barcelona\n85|Celta de Vigo|en/1/12/RC_Celta_de_Vigo_logo.svg|RC Celta de Vigo\n86|Real Madrid|en/5/56/Real_Madrid_CF.svg|Real Madrid CF\n87|Racing Santander|en/f/f5/Racing_de_Santander_logo.svg|Racing de Santander\n88|Espanyol|en/9/92/RCD_Espanyol_crest.svg|RCD Espanyol\n89|Real Sociedad|en/f/f1/Real_Sociedad_logo.svg\n90|Deportivo|en/5/56/RC_Deportivo_A_Coru%C3%B1a_logo_2026.svg|Deportivo de La Coruña\n93|Athletic Bilbao|en/9/98/Club_Athletic_Bilbao_logo.svg\n94|Valencia|en/c/ce/Valenciacf.svg|Valencia CF\n96|Alavés|en/f/f8/Deportivo_Alaves_logo_%282020%29.svg|Deportivo Alavés\n97|Osasuna|en/3/38/CA_Osasuna_2024_crest.svg|CA Osasuna\n99|Málaga|en/6/6d/M%C3%A1laga_CF.svg|Málaga CF\n101|Rayo Vallecano|en/d/d8/Rayo_Vallecano_logo.svg\n102|Villarreal|en/b/b9/Villarreal_CF_logo-en.svg|Villarreal CF\n243|Sevilha|en/3/3b/Sevilla_FC_logo.svg|Sevilla FC\n244|Betis|en/2/2f/Real_Betis_2022_logo.svg|Real Betis\n1068|Atlético de Madrid|en/f/f9/Atletico_Madrid_Logo_2024.svg|Atlético Madrid\n1538|Levante|en/7/7b/Levante_Uni%C3%B3n_Deportiva%2C_S.A.D._logo.svg|Levante UD\n2922|Getafe|en/4/46/Getafe_logo.svg|Getafe CF\n3751|Elche|en/a/a7/Elche_CF_logo.svg|Elche CF\n103|Milan|commons/d/d0/Logo_of_AC_Milan.svg|AC Milan\n104|Roma|en/f/f7/AS_Roma_logo_%282017%29.svg|AS Roma\n105|Atalanta|en/f/f2/Atalanta_BC_new_logo.svg|Atalanta BC\n107|Bolonha|commons/5/5b/Bologna_F.C._1909_logo.svg|Bologna FC 1909\n109|Fiorentina|commons/8/8c/ACF_Fiorentina_-_logo_%28Italy%2C_2022%29.svg|ACF Fiorentina\n110|Inter|commons/0/05/FC_Internazionale_Milano_2021.svg|Inter Milan\n111|Juventus|commons/e/ed/Juventus_FC_-_logo_black_%28Italy%2C_2020%29.svg|Juventus FC\n112|Lazio|en/c/ce/S.S._Lazio_badge.svg|SS Lazio\n113|Lecce|en/2/23/US_Lecce_crest.svg|US Lecce\n114|Nápoles|commons/4/4d/SSC_Napoli_2025_%28white_and_azure%29.svg|SSC Napoli\n115|Parma|commons/9/97/Logo_Parma_Calcio_1913_%28adozione_2016%29.svg|Parma Calcio 1913\n118|Udinese|en/c/ce/Udinese_Calcio_logo.svg|Udinese Calcio\n239|Torino|en/2/2e/Torino_FC_Logo.svg|Torino FC\n2572|Como|commons/9/99/Calcio_Como_-_logo_%28Italy%2C_2019-%29.svg|Como 1907\n2925|Cagliari|en/6/61/Cagliari_Calcio_1920.svg|Cagliari Calcio\n3263|Génova|en/2/2c/Genoa_CFC_crest.svg|Genoa CFC\n3997|Sassuolo|en/1/1c/US_Sassuolo_Calcio_logo.svg|US Sassuolo Calcio\n4007|Monza|en/a/a7/AC_Monza_logo_%282021%29.svg|AC Monza\n4057|Frosinone|en/0/0b/Frosinone_Calcio_logo.svg|Frosinone Calcio\n17530|Venezia|en/3/39/Venezia_FC_crest.svg|Venezia FC\n122|Colónia|commons/0/01/1._FC_Koeln_Logo_2014%E2%80%93.svg|1. FC Köln\n124|Borussia Dortmund|commons/6/67/Borussia_Dortmund_logo.svg\n125|Eintracht Frankfurt|en/7/7e/Eintracht_Frankfurt_crest.svg\n126|Friburgo|en/6/6d/SC_Freiburg_logo.svg|SC Freiburg\n127|Hamburgo|commons/f/f7/Hamburger_SV_logo.svg|Hamburger SV\n131|Bayer Leverkusen|en/5/59/Bayer_04_Leverkusen_logo.svg|Bayer 04 Leverkusen\n132|Bayern Munique|commons/8/8d/FC_Bayern_M%C3%BCnchen_logo_%282024%29.svg|FC Bayern Munich\n133|Schalke 04|commons/6/6d/FC_Schalke_04_Logo.svg|FC Schalke 04\n134|Estugarda|commons/e/eb/VfB_Stuttgart_1893_Logo.svg|VfB Stuttgart\n137|Werder Bremen|commons/b/be/SV-Werder-Bremen-Logo.svg|SV Werder Bremen\n268|Borussia M\'gladbach|commons/8/81/Borussia_M%C3%B6nchengladbach_logo.svg|Borussia Mönchengladbach\n598|Union Berlin|commons/4/44/1._FC_Union_Berlin_Logo.svg|1. FC Union Berlin\n2950|Mainz 05|commons/1/1b/1._FSV_Mainz_05_logo.svg|1. FSV Mainz 05\n3307|Paderborn|commons/6/67/SC_Paderborn_07_Logo_new.svg|SC Paderborn 07\n3841|Augsburgo|en/c/c5/FC_Augsburg_logo.svg|FC Augsburg\n7911|Hoffenheim|commons/e/e7/Logo_TSG_Hoffenheim.svg|TSG 1899 Hoffenheim\n10388|Elversberg|commons/d/d4/SV_Elversberg_Logo_2021.svg|SV Elversberg\n11420|RB Leipzig|en/0/04/RB_Leipzig_2014_logo.svg\n139|Ajax|commons/0/0d/Logo_AFC_Ajax_%281928-1991%2C_2025-%29.png|AFC Ajax\n140|AZ Alkmaar|commons/e/e0/AZ_Alkmaar.svg\n142|Feyenoord|commons/f/f9/Feyenoord_logo_since_2024.svg\n143|Fortuna Sittard|en/e/ef/Fortuna_Sittard_Logo.svg\n145|Groningen|commons/2/2c/FC_Groningen_logo.svg|FC Groningen\n146|Heerenveen|en/e/e1/SC_Heerenveen_logo.svg|SC Heerenveen\n147|NEC Nijmegen|en/3/38/NEC_Nijmegen_logo.svg\n148|PSV|en/0/05/PSV_Eindhoven.svg|PSV Eindhoven\n151|Sparta Roterdão|en/9/9f/Sparta_Rotterdam_logo.svg|Sparta Rotterdam\n152|Twente|en/e/e3/FC_Twente.svg|FC Twente\n153|Utrecht|commons/5/5d/Logo_FC_Utrecht.svg|FC Utrecht\n156|Willem II|en/7/77/Willem_II_logo.svg|Willem II (football club)\n2565|PEC Zwolle|en/f/f3/PEC_Zwolle_logo.svg\n2566|Excelsior|commons/e/e1/Excelsior_Rotterdam_logo_2021.svg|Excelsior Rotterdam\n2726|ADO Den Haag|en/a/ad/ADO_Den_Haag_logo.svg\n3706|Go Ahead Eagles|commons/d/d4/Go_Ahead_Eagles_logo.svg\n3735|Telstar|en/4/4d/SC_Telstar_logo.svg|SC Telstar\n3736|Cambuur|en/c/cb/SC_Cambuur_logo.svg|SC Cambuur\n160|Paris Saint-Germain|en/a/a7/Paris_Saint-Germain_F.C..svg|Paris Saint-Germain FC\n166|Lille|en/3/3f/Lille_OSC_2018_logo.svg|Lille OSC\n167|Lyon|en/1/1c/Olympique_Lyonnais_logo.svg|Olympique Lyonnais\n169|Rennes|en/9/9e/Stade_Rennais_FC.svg|Stade Rennais FC\n170|Troyes|commons/a/a9/ESTAC_Troyes_Logo.svg|ES Troyes AC\n172|Auxerre|en/5/51/AJAuxerreLogo.svg|AJ Auxerre\n174|Mónaco|en/c/cf/LogoASMonacoFC2021.svg|AS Monaco FC\n175|Lens|en/c/cc/RC_Lens_logo.svg|RC Lens\n176|Marselha|commons/4/4f/Olympique_de_Marseille_2026_logo.svg|Olympique de Marseille\n179|Toulouse|en/6/63/Toulouse_FC_2018_logo.svg|Toulouse FC\n180|Estrasburgo|en/8/80/Racing_Club_de_Strasbourg_logo.svg|RC Strasbourg Alsace\n273|Lorient|en/4/4c/FC_Lorient_logo.svg|FC Lorient\n2502|Nice|en/2/2e/OGC_Nice_logo.svg|OGC Nice\n2697|Le Mans|en/5/57/Le_Mans_FC_logo.svg|Le Mans FC\n3236|Le Havre|en/f/fc/Le_Havre_AC_logo.svg|Le Havre AC\n6851|Paris FC|en/7/7c/Paris_Football_Club_logo_%282024%29.svg\n6997|Brest|en/0/05/Stade_Brestois_29_logo.svg|Stade Brestois 29\n7868|Angers|commons/f/f6/Angers_Sporting_Club_de_l%27Ouest_logo.svg|Angers SCO\n306|Hull City|en/5/54/Hull_City_A.F.C._logo.svg|Hull City A.F.C.\n331|Brighton|en/d/d0/Brighton_and_Hove_Albion_FC_crest.svg|Brighton & Hove Albion F.C.\n337|Brentford|en/2/2a/Brentford_FC_crest.svg|Brentford F.C.\n349|Bournemouth|en/e/e5/AFC_Bournemouth_%282013%29.svg|AFC Bournemouth\n357|Leeds United|en/5/54/Leeds_United_F.C._logo.svg|Leeds United F.C.\n359|Arsenal|en/5/53/Arsenal_FC.svg|Arsenal F.C.\n360|Manchester United|en/7/7a/Manchester_United_FC_crest.svg|Manchester United F.C.\n361|Newcastle|en/8/87/Newcastle_United_FC_2026_crest.svg|Newcastle United F.C.\n362|Aston Villa|en/9/9a/Aston_Villa_FC_new_crest.svg|Aston Villa F.C.\n363|Chelsea|en/c/cc/Chelsea_FC.svg|Chelsea F.C.\n364|Liverpool|en/0/0c/Liverpool_FC.svg|Liverpool F.C.\n366|Sunderland|en/7/77/Logo_Sunderland.svg|Sunderland A.F.C.\n367|Tottenham|en/b/b4/Tottenham_Hotspur.svg|Tottenham Hotspur F.C.\n368|Everton|en/7/7c/Everton_FC_logo.svg|Everton F.C.\n370|Fulham|en/e/eb/Fulham_FC_%28shield%29.svg|Fulham F.C.\n373|Ipswich Town|en/4/43/Ipswich_Town.svg|Ipswich Town F.C.\n382|Manchester City|en/e/eb/Manchester_City_FC_badge.svg|Manchester City F.C.\n384|Crystal Palace|en/a/a2/Crystal_Palace_FC_logo_%282022%29.svg|Crystal Palace F.C.\n388|Coventry City|en/7/7b/Coventry_City_FC_crest.svg|Coventry City F.C.\n393|Nottingham Forest|en/e/e5/Nottingham_Forest_F.C._logo.svg|Nottingham Forest F.C.\n256|Celtic|en/7/71/Celtic_FC_crest.svg|Celtic F.C.\n262|Hearts|en/6/61/Heart_of_Midlothian_FC_logo.svg|Heart of Midlothian F.C.\n432|Galatasaray|commons/0/07/Galatasaray_S.K._Logo_2026_5-stars.svg|Galatasaray S.K. (football)\n433|Sparta Praga|commons/d/dd/AC-Sparta-LOGO2021.svg|AC Sparta Prague\n435|Olympiacos|en/a/a2/Olympiacos_FC_crest.svg|Olympiacos F.C.\n436|Fenerbahçe|en/3/39/Fenerbah%C3%A7e.svg|Fenerbahçe S.K. (football)\n441|Anderlecht|en/7/77/R.S.C._Anderlecht.svg|R.S.C. Anderlecht\n443|Panathinaikos|en/8/84/Panathinaikos_F.C._logo.svg|Panathinaikos F.C.\n489|Hajduk Split|commons/4/4a/HNK_Hajduk_Split_logo.svg|HNK Hajduk Split\n490|Levski Sófia|en/e/e6/Levski_Sofia_crest_%282026%29.svg|PFC Levski Sofia\n493|Shakhtar Donetsk|en/a/a1/FC_Shakhtar_Donetsk.svg|FC Shakhtar Donetsk\n494|Slavia Praga|commons/2/2b/SK_Slavia_Praha_full_logo.svg|SK Slavia Prague\n510|Viking|en/1/13/Viking_FK_logo_2020.svg|Viking FK\n521|Slovan Bratislava|commons/0/01/SK_Slovan_Bratislava_logo.svg|ŠK Slovan Bratislava\n570|Club Brugge|en/d/d0/Club_Brugge_KV_logo.svg|Club Brugge KV\n572|Midtjylland|en/d/dd/FC_Midtjylland_logo.svg|FC Midtjylland\n597|Dínamo Zagreb|commons/5/56/Logo_GNK_Dinamo_Zagreb_%282019%29.svg|GNK Dinamo Zagreb\n617|Omonia|en/3/3d/AC_Omonia_logo.svg|AC Omonia\n620|Brann|commons/7/71/Brann_logo.svg|SK Brann\n622|Ferencváros|commons/3/37/Ferencvarosi_TC.svg|Ferencvárosi TC\n887|AEK Atenas|en/0/04/AEK_Athens_FC_logo.svg|AEK Athens F.C.\n909|Copenhaga|en/2/26/FC_Copenhagen_logo.svg|F.C. Copenhagen\n936|Sint-Truiden|en/6/60/Sint-Truidense_VV_logo.svg|Sint-Truidense V.V.\n987|Lillestrøm|commons/0/04/Lillestrom_SK_logo.svg|Lillestrøm SK\n997|Trabzonspor|en/d/de/Trabzonspor_Amblem.svg\n1010|OFI Creta|en/f/f8/OFI_Crete_F.C._logo.svg|OFI Crete F.C.\n1895|Beşiktaş|commons/d/da/BesiktasJK-Logo.svg|Beşiktaş J.K.\n2290|Estrela Vermelha|en/c/c2/Red_Star_Belgrade_crest.svg|Red Star Belgrade\n2528|Kairat|en/0/0d/FC_Kairat_logo.svg|FC Kairat\n2790|Salzburgo|en/7/77/FC_Red_Bull_Salzburg_logo.svg|FC Red Bull Salzburg\n2980|Bodø/Glimt|en/8/8d/FK_Bodo_Glimt_logo.svg|FK Bodø/Glimt\n2990|Lech Poznań|en/b/b0/KKS_Lech_Pozna%C5%84.svg\n3024|Thun|commons/2/24/FC_Thun_Logo_2011.svg|FC Thun\n3101|Nordsjælland|en/2/23/FC_Nordsj%C3%A6lland_logo.svg|FC Nordsjælland\n3362|Celje|en/7/75/NK_Celje_logo.svg|NK Celje\n3611|Gent|en/f/f4/KAA_Gent_logo.svg|K.A.A. Gent\n3746|Sturm Graz|en/9/91/SK_Sturm_Graz_logo.svg|SK Sturm Graz\n4411|LASK|commons/a/a2/LASK-Logo_2023.svg\n5807|Union Saint-Gilloise|en/1/11/Royale_Union_Saint-Gilloise_logo.svg|Royale Union Saint-Gilloise\n7672|Lugano|commons/1/1c/Logo_FC_Lugano_2025.svg|FC Lugano\n7853|AGF Aarhus|en/a/ac/AGF_Aarhus_logo.svg|Aarhus Gymnastikforening\n7922|Jablonec|en/8/85/FK_Jablonec%2C_logo_2026.svg|FK Jablonec\n8089|Universitatea Craiova|en/0/02/CS_Universitatea_Craiova_logo.svg|CS Universitatea Craiova\n8169|KuPS|en/b/bd/KuPS_logo.svg|Kuopion Palloseura\n10834|CSKA Sófia|commons/8/8d/CSKA_Sofia_logo.svg|PFC CSKA Sofia\n11505|Jagiellonia|en/9/90/Jagiellonia_Bia%C5%82ystok_logo.svg|Jagiellonia Białystok\n11706|Viktoria Plzeň|en/e/e3/Viktoria_Plzen_logo.svg|FC Viktoria Plzeň\n13083|Hapoel Be\'er Sheva|en/8/85/Logo-hapoel-positive.svg|Hapoel Be\'er Sheva F.C.\n17856|Lincoln Red Imps|en/6/6e/Lincoln_Red_Imps_FC_logo.svg|Lincoln Red Imps F.C.\n19246|Riga FC|en/e/e9/Riga_Football_Club.svg\n20024|Ararat-Armenia|commons/7/73/FC_Ararat-Armenia_logo.svg|FC Ararat-Armenia\n20025|Iberia 1999|en/6/61/FC_Iberia_1999_logo.svg|FC Iberia 1999\n20028|Žalgiris Kaunas|en/f/fd/FK_Kauno_%C5%BDalgiris_logo.svg|FK Kauno Žalgiris\n20301|Mjällby|en/a/a5/Mjallby_AIF_logo.svg|Mjällby AIF\n20703|Inter d\'Escaldes|!commons/c/c7/Inter_d%27Escaldes_logo.png|Inter Club d\'Escaldes\n20710|Borac Banja Luka|en/2/21/FK_Borac_Logo.svg|FK Borac Banja Luka\n21922|Sabah|en/1/17/Sabah_FK_%28Azerbaijan%29_logo.svg|Sabah FC (Azerbaijan)\n21943|Egnatia|en/a/a5/Egnatia_Club_Logo.svg|KF Egnatia\n22281|Pafos|en/9/9b/Pafos_FC_crest.svg|Pafos FC\n162|Itália|commons/b/bf/Logo_Italy_National_Football_Team_-_2023.svg|Italy national football team\n164|Espanha|en/3/39/Spain_national_football_team_crest.svg|Spain national football team\n444|Estónia|en/a/a2/Estonian_Football_Association_logo.svg|Estonia national football team\n445|Chipre|en/6/6b/Cyprus_national_football_team_logo.png|Cyprus national football team\n447|Ilhas Faroé|commons/b/b5/Faroe_Islands_Football_Association_logo.svg|Faroe Islands national football team\n448|Inglaterra|en/8/8b/England_national_football_team_crest.svg|England national football team\n449|Países Baixos|en/7/78/Netherlands_national_football_team_logo.svg|Netherlands national football team\n450|Chéquia|en/7/76/Czech_Republic_national_football_team_logo.svg|Czech Republic national football team\n452|Bósnia e Herzegovina|en/d/da/Football_Association_of_Bosnia_and_Herzegovina_logo.svg|Bosnia and Herzegovina national football team\n453|Malta|commons/b/b3/Malta_national_football_team_crest.svg|Malta national football team\n455|Grécia|commons/5/50/Greece_National_Football_Team.svg|Greece national football team\n456|Letónia|en/7/7b/Latvia_national_team_logo.png|Latvia national football team\n457|Ucrânia|commons/9/9b/Logo_F%C3%A9d%C3%A9ration_Ukraine_Football_2016.svg|Ukraine national football team\n458|Finlândia|commons/6/6b/Finland_national_football_team_logo.svg|Finland national football team\n459|Bélgica|en/f/f9/Royal_Belgian_FA_logo_2019.svg|Belgium national football team\n460|Lituânia|en/8/89/Badge_of_Lithuania_national_football_teams.png|Lithuania national football team\n461|Israel|commons/d/d4/Flag_of_Israel.svg|Israel national football team\n462|Bulgária|en/1/11/Bgnatcrest.png|Bulgaria national football team\n463|Macedónia do Norte|commons/3/34/Coat_of_arms_of_the_President_of_North_Macedonia.svg|North Macedonia national football team\n464|Noruega|en/6/6c/Norway_national_football_team_logo.svg|Norway national football team\n465|Turquia|commons/7/71/Roundel_flag_of_Turkey.svg|Turkey national football team\n466|Suécia|en/3/3f/Sweden_national_football_team_badge.svg|Sweden men\'s national football team\n468|Eslováquia|en/8/8a/Slovak_Football_Association_logo.svg|Slovakia national football team\n470|Islândia|en/6/6d/Iceland_national_football_team_logo.svg|Iceland national football team\n471|Polónia|commons/c/c9/Herb_Polski.svg|Poland national football team\n472|Eslovénia|en/9/99/Slovenia_national_football_team.svg|Slovenia national football team\n473|Roménia|en/e/ef/Romania_national_football_team_logo.svg|Romania national football team\n474|Áustria|en/b/b7/Austria_national_football_team_crest.svg|Austria national football team\n475|Suíça|commons/0/08/Flag_of_Switzerland_%28Pantone%29.svg|Switzerland national football team\n476|Irlanda|en/f/f8/Republic_of_Ireland_national_football_team_crest.svg|Republic of Ireland national football team\n477|Croácia|en/e/ea/Croatia_national_football_team_logo.svg|Croatia national football team\n478|França|en/1/12/France_national_football_team_seal.svg|France national football team\n479|Dinamarca|commons/9/9d/Dansk_boldspil_union_logo.svg|Denmark national football team\n480|Hungria|en/9/9b/Hungarian_Football_Federation_logo.svg|Hungarian Football Federation\n481|Alemanha|en/e/e3/DFBEagle.svg|Germany national football team\n482|Portugal|en/e/e4/Portugal_national_football_team_logo.svg|Portugal national football team\n483|Moldávia|en/c/c9/Moldova_national_football_team.svg|Moldova national football team\n578|País de Gales|en/d/dc/Wales_national_football_team_logo.svg|Wales national football team\n579|Arménia|en/2/22/Football_Federation_of_Armenia_logo.svg|Football Federation of Armenia\n580|Escócia|en/5/50/Scotland_national_football_team_logo_2014.svg|Scotland national football team\n581|Azerbaijão|!en/5/5e/AFFA_logo.png|Azerbaijan national football team\n582|Luxemburgo|en/9/9d/Luxembourg_national_football_team_crest.png|Luxembourg national football team\n583|Bielorrússia|commons/4/48/Coat_of_arms_of_Belarus_%282020%E2%80%93present%29.svg|Belarus national football team\n584|Geórgia|en/9/9c/Georgia_national_football_team_crest.svg|Georgia national football team\n585|Albânia|commons/3/30/Stema_e_Fanell%C3%ABs_s%C3%AB_Komb%C3%ABtares.svg|Albania national football team\n586|Irlanda do Norte|commons/4/43/Flag_of_Northern_Ireland_%281953%E2%80%931972%29.svg|Northern Ireland national football team\n587|Andorra|commons/4/4e/Coat_of_arms_of_Andorra.svg|Andorra national football team\n588|São Marino|commons/c/ca/Nazionale_di_calcio_di_San_Marino_logo.svg|San Marino national football team\n589|Liechtenstein|commons/c/c0/Crown_of_Liechtenstein.svg|Liechtenstein national football team\n2619|Cazaquistão|en/0/08/Kazakhstan_Football_Federation_logo.svg|Kazakhstan Football Federation\n6757|Sérvia|en/e/eb/Football_Association_of_Serbia_logo.svg|Serbia national football team\n6775|Montenegro|en/7/78/Football_Association_of_Montenegro_logo.svg|Football Association of Montenegro\n16721|Gibraltar|en/f/fe/Gibraltar_Football_Association_%282020%29.svg|Gibraltar national football team\n18272|Kosovo|commons/8/85/Kosovo_National_Football_Team.svg|Kosovo national football team\n2543|Leixões|en/9/9d/Leix%C3%B5es_S.C._logo.svg|Leixões S.C.\n2724|União de Leiria|en/e/e5/U.D._Leiria_logo.svg|U.D. Leiria\n3695|Penafiel|en/f/ff/F.C._Penafiel_logo.svg|F.C. Penafiel\n3698|Académica|en/f/f8/Acad%C3%A9mica_de_Coimbra_%28football%29_logo.svg|Associação Académica de Coimbra – O.A.F.\n3712|Olhanense|en/3/3b/SC_Olhanense.png|S.C. Olhanense\n3719|Portimonense|en/c/c0/Portimonense_Sporting_Clube_logo.svg|Portimonense S.C.\n5308|Vitória de Setúbal|en/0/0b/Vit%C3%B3ria_F.C._logo.svg|Vitória F.C.\n12705|Chaves|en/1/18/G.D._Chaves_logo.svg|G.D. Chaves\n12706|Tondela|en/9/90/C.D._Tondela_logo.svg|C.D. Tondela\n20740|Farense|en/b/be/S.C._Farense_logo.svg|S.C. Farense\n20995|Vizela|en/a/a2/F.C._Vizela_logo.svg|F.C. Vizela\n21596|Belenenses|en/0/08/C.F._Os_Belenenses_logo.svg|C.F. Os Belenenses\n21597|Oliveirense|en/d/dd/U.D._Oliveirense_logo.svg|U.D. Oliveirense\n21606|Paredes|en/a/a0/U.S.C._Paredes_logo.svg|U.S.C. Paredes\n21609|Louletano|en/4/44/Louletano_D.C._logo.svg|Louletano D.C.\n21616|Fafe|en/9/9b/AD_Fafe_logo.svg|AD Fafe\n21622|Mafra|en/1/18/C.D._Mafra_logo.svg|C.D. Mafra\n21624|Leça|en/5/56/Le%C3%A7a_F.C._logo.svg|Leça F.C.\n21692|Bragança|en/9/92/GD_Bragan%C3%A7a_logo.svg|G.D. Bragança\n21700|Vianense|en/0/06/SC_Vianense_logo.svg|SC Vianense\n21701|Sanjoanense|en/7/7d/A.D._Sanjoanense_logo.svg|A.D. Sanjoanense\n22050|Amarante|en/1/1a/Amarante_F.C._logo.svg|Amarante F.C.\n22055|Lusitânia|en/4/45/Lusit%C3%A2nia_F.C._logo.svg|Lusitânia F.C.\n22064|AVS|en/3/34/AVS_Futebol_SAD_logo.svg|AVS Futebol SAD\n22402|Alpendorada|en/a/af/F.C._Alpendorada_logo.svg|FC Alpendorada\n130232|Brito|en/6/61/Brito_S.C._logo.svg|Brito S.C.\n132772|Salgueiros|en/4/41/S.C._Salgueiros_logo.svg|S.C. Salgueiros\n132832|Fazendense|en/9/99/AD_Fazendense.png|AD Fazendense\n132849|Vitória de Sernache|en/7/7a/G.D._Vit%C3%B3ria_de_Sernache_logo.svg|G.D. Vitória de Sernache\n132854|Florgrade|en/4/4e/Florgrade_FC_logo.svg|Florgrade F.C.\n133193|Fátima|en/e/e9/C.D._F%C3%A1tima_logo.svg|C.D. Fátima\n133194|Alcochetense|en/2/27/GD_Alcochetense_logo.svg|G.D. Alcochetense\n133196|Os Limianos|en/f/f8/A.D._Os_Limianos_logo.svg|AD Os Limianos\npor.1|Liga Portugal Betclic|commons/d/d5/Liga_Portugal_Betclic_logo.svg|Primeira Liga\npor.taca.portugal|Taça de Portugal|commons/4/4d/Ta%C3%A7a_de_Portugal_Trophy.svg\npor.taca.liga|Allianz Cup|commons/c/c6/S%C3%ADmbolo_da_Allianz_Cup.png|Taça da Liga\nuefa.champions|Champions League|en/f/f5/UEFA_Champions_League.svg|UEFA Champions League\nuefa.europa|Europa League|commons/1/1b/UEFA_Europa_League_logo_%282024_version%29.svg|UEFA Europa League\nuefa.europa.conf|Conference League|commons/4/4b/UEFA_Conference_League_full_logo_%282024_version%29.svg|UEFA Conference League\neng.1|Premier League|en/f/f2/Premier_League_Logo.svg\nesp.1|LALIGA EA Sports|commons/5/54/LaLiga_EA_Sports_2023_Vertical_Logo.svg|La Liga\nita.1|Serie A Enilive|en/a/ab/Serie_A_ENILIVE_logo.svg|Serie A\nger.1|Bundesliga|en/d/df/Bundesliga_logo_%282017%29.svg\nfra.1|Ligue 1 McDonald\'s|commons/7/7b/Logo_Ligue_1_McDonald%27s_2024.svg|Ligue 1\nned.1|VriendenLoterij Eredivisie|commons/8/81/VriendenLoterij_Eredivisie_Logo.png|Eredivisie\nuefa.nations|Liga das Nações|en/8/80/UEFA_Nations_League.svg|UEFA Nations League'.split('\n').forEach(function (l) { var p = l.split('|'); FB_EMB[p[0]] = { n: p[1], f: p[2], a: p[3] || p[1] }; });
+var FB_NEW = {}; try { FB_NEW = JSON.parse(store('fbemb') || '{}') || {}; } catch (e) {}
+var FB_WHITE = { 111: 1, 367: 1, 7922: 1 }; // emblemas quase pretos: em branco sobre o fundo escuro
+function fbThumb(f) {
+  var b = 'https://upload.wikimedia.org/wikipedia/'; if (f.charAt(0) === '!') return b + f.slice(1);
+  var i = f.indexOf('/'), n = f.slice(f.lastIndexOf('/') + 1);
+  return 'https://thumb.wikimedia.org/wikipedia/' + f.slice(0, i) + '/thumb' + f.slice(i) + '/120px-' + n + (/\.svg$/i.test(n) ? '.png' : '');
+}
+function fbNome(id, n) { return (FB_EMB[id] || {}).n || n || '?'; }
+function fbEmb(id, n) { return FB_EMB[id] ? 'e:' + id : 'i:' + (n || '?'); }
+function fbIni(n) {
+  var w = String(n).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, '').split(' ').filter(function (x) { return x.length > 2; }), s = (w.length > 1 ? w[0].charAt(0) + w[1].charAt(0) : (w[0] || String(n)).slice(0, 2)).toUpperCase();
+  return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#3a444d"/><text x="24" y="31" font-family="sans-serif" font-size="19" font-weight="700" fill="#e8ecef" text-anchor="middle">' + s.replace(/[<&]/g, '') + '</text></svg>');
+}
+var FB_ASK = {};
+function fbAsk(id) { // emblema novo, pelo artigo da Wikipédia (só quando o ficheiro conhecido falha; uma vez por hora)
+  var c = FB_ASK[id]; if (c && Date.now() - c.t < 36e5) return c.p;
+  c = FB_ASK[id] = { t: Date.now() };
+  return c.p = fetch('https://en.wikipedia.org/w/api.php?origin=*&action=query&format=json&redirects=1&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=120&titles=' + encodeURIComponent(FB_EMB[id].a)).then(function (r) { return r.json(); }).then(function (j) {
+    var p = j.query.pages, u = ((p[Object.keys(p)[0]] || {}).thumbnail || {}).source || ''; if (!/^https:\/\/(thumb|upload)\.wikimedia\.org\//.test(u)) throw new Error('sem emblema');
+    FB_NEW[id] = u; store('fbemb', JSON.stringify(FB_NEW)); return u;
+  });
+}
+function fbImg(url, cls) {
+  var i = document.createElement('img'), id = /^e:/.test(url || '') ? url.slice(2) : '', e = FB_EMB[id], n = 0;
+  i.className = (cls || 'fb-cr') + (FB_WHITE[id] ? ' br' : ''); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.decoding = 'async';
+  if (!e) { if (/^i:/.test(url || '')) i.src = fbIni(url.slice(2)); else i.style.visibility = 'hidden'; return i; }
+  var u = FB_NEW[id] || fbThumb(e.f);
+  i.addEventListener('error', function () {
+    n++; i.style.visibility = 'hidden'; var ini = function () { i.className = cls || 'fb-cr'; i.src = fbIni(e.n); };
+    if (n === 1) setTimeout(function () { i.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1'; }, 3000);
+    else if (n === 2) fbAsk(id).then(function (v) { if (v.split('?')[0] === u.split('?')[0]) ini(); else i.src = v; }, ini);
+    else if (n === 3) ini();
+  });
+  i.addEventListener('load', function () { i.style.visibility = ''; });
+  i.src = u; return i;
+}
+/* ---- Highlightly: segunda fonte, pelo Worker (100 pedidos por dia, partilhados por todos os aparelhos) ----
+   A ESPN continua a dar tudo. A Highlightly entra só nos jogos dos favoritos: resultado e minuto ao vivo,
+   lances e estatísticas do jogo aberto, e a Taça da Liga, que a ESPN não tem. Se falhar, fica a ESPN. */
+var HL_LG = { 'por.1': 80778, 'por.taca.portugal': 82480, 'por.taca.liga': 83331, 'uefa.champions': 2486, 'uefa.europa': 3337, 'uefa.europa.conf': 722432, 'eng.1': 33973, 'esp.1': 119924, 'ita.1': 115669, 'ger.1': 67162, 'fra.1': 52695, 'ned.1': 75672, 'uefa.nations': 5039 };
+/* equipas que podem aparecer na Taça da Liga: id da Highlightly -> id da ESPN (favoritos e emblemas) */
+var HL_TM = { 181196: ['437', 'FC Porto'], 180345: ['1929', 'Benfica'], 194812: ['2250', 'Sporting'], 185451: ['2994', 'Braga'], 206726: ['12698', 'Famalicão'], 649246: ['3699', 'Gil Vicente'], 203322: ['21607', 'Académico'], 182898: ['552', 'Marítimo'], 192259: ['3472', 'Nacional'], 193961: ['12215', 'Santa Clara'], 12876414: ['21610', 'Estrela'], 4014100: ['21581', 'Casa Pia'] };
+var HL = { m: {}, t: {}, cup: 0, left: 100, leftT: 0, busy: {}, det: {}, dif: {} };
+(function () { try { var s = JSON.parse(store('hl') || 'null'); if (s && s.m) { HL.m = s.m; HL.cup = s.cup || 0; HL.left = s.left; HL.leftT = s.leftT || 0; } } catch (e) {} })();
+function hlSave() { var n = Date.now(); Object.keys(HL.m).forEach(function (k) { if (HL.m[k].lg !== 83331 && n - HL.m[k].date > 2 * 864e5) delete HL.m[k]; }); store('hl', JSON.stringify({ m: HL.m, cup: HL.cup, left: HL.left, leftT: HL.leftT })); }
+function hlGet(q) {
+  if (HL.busy[q]) return Promise.reject(new Error('ocupado')); HL.busy[q] = 1;
+  return api('/fut?' + q).then(function (j) {
+    delete HL.busy[q]; if (j.left != null && j.left !== '') { HL.left = +j.left; HL.leftT = Date.now(); }
+    if (!j.data) throw new Error('sem dados'); return j.data;
+  }, function (e) { delete HL.busy[q]; throw e; });
+}
+function hlSt(d) {
+  d = String(d || '').toLowerCase();
+  if (/postpon|cancel|abandon|suspend|walkover|awarded/.test(d)) return 'adi';
+  if (/^finished|full.?time|after (pen|extra)/.test(d)) return 'post';
+  if (/^not started|to be|^scheduled/.test(d)) return 'pre';
+  return /half|extra|penalt|progress|break|live/.test(d) ? 'in' : '';
+}
+function hlNorm(x) {
+  var s = x.state || {}, sc = s.score || {}, g = /(\d+)\s*-\s*(\d+)/.exec(sc.current || ''), t = function (y) { return { id: y.id, n: y.name || '?', l: y.logo || '' }; };
+  return { id: x.id, lg: (x.league || {}).id, date: Date.parse(x.date), h: t(x.homeTeam || {}), a: t(x.awayTeam || {}), st: hlSt(s.description), ds: s.description || '', ck: s.clock, sh: g ? +g[1] : null, sa: g ? +g[2] : null, pen: sc.penalties || '', t: Date.now() };
+}
+function hlTake(d) { (Array.isArray(d) ? d : d.data || []).forEach(function (x) { if (x && x.id && x.date) HL.m[x.id] = hlNorm(x); }); hlSave(); }
+
+/* mesmo jogo nas duas fontes: hora de início parecida e nomes compatíveis */
+function hlName(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w && !/^(fc|cf|sc|cd|cp|ac|afc|as|ss|sl|gd|c|d|de|da|do|club|clube|futebol)$/.test(w); }); }
+function hlSame(a, b) { a = hlName(a); b = hlName(b); var c = a.length <= b.length ? a : b, d = c === a ? b : a; return !!c.length && !d.some(function (w) { return /^(w|women|ii|b|u\d\d)$/.test(w) && c.indexOf(w) < 0; }) && c.every(function (w) { return d.indexOf(w) >= 0; }); }
+function hlTeam(id, name, hl) { return HL_TM[hl.id] ? HL_TM[hl.id][0] === id : hlSame(name, hl.n); }
+function hlFind(e) {
+  var lg = HL_LG[e.comp], r = null; if (!lg) return null;
+  Object.keys(HL.m).some(function (k) {
+    var m = HL.m[k], dt = Math.abs(m.date - e.date); if (m.lg !== lg || dt > 72e5) return false;
+    var h = hlTeam(e.h.id, e.h.name, m.h), a = hlTeam(e.a.id, e.a.name, m.a);
+    if ((h && a) || (dt < 3e5 && (h || a))) { r = m; return true; } return false;
+  });
+  return r;
+}
+function hlCopy(o) { var c = {}; Object.keys(o).forEach(function (k) { c[k] = o[k]; }); return c; }
+function hlDet(m) { if (m.st === 'post') return m.pen ? 'Pen. ' + m.pen.replace(/\s*-\s*/, '–') : /extra/i.test(m.ds) ? 'AET' : 'FT'; return /^half|break/i.test(m.ds) ? 'HT' : m.ck != null ? m.ck + "'" : ''; }
+/* junta as duas fontes: o estado mais adiantado e, enquanto não concordam, o golo que chegou primeiro */
+function hlMix(e) {
+  var m = e.hl ? HL.m[e.hl] : hlFind(e); if (!m) return e;
+  var o = { pre: 0, 'in': 1, post: 2 }, now = Date.now(), c = hlCopy(e); c.hl = m.id;
+  if (!e.so && m.st in o && now - m.t < 6e5) {
+    if (o[m.st] > o[e.state]) { c.state = m.st; c.det = hlDet(m); c.nm = ''; }
+    else if (m.st === 'in' && e.state === 'in' && now - m.t < 150000 && e.det !== 'HT' && (m.ck || 0) >= (parseInt(e.det || e.clk, 10) || 0)) { c.det = hlDet(m) || e.det; c.nm = ''; }
+    if (m.sh != null && c.state !== 'pre' && (e.state !== 'post' || m.st === 'post')) {
+      if (e.h.score === m.sh && e.a.score === m.sa) delete HL.dif[m.id];
+      else {
+        var k = [e.h.score, e.a.score, m.sh, m.sa].join(), d = HL.dif[m.id]; if (!d || d.k !== k) d = HL.dif[m.id] = { k: k, t: now };
+        if (m.sh + m.sa > (e.h.score || 0) + (e.a.score || 0) || now - d.t > 180000) { c.h = hlCopy(e.h); c.a = hlCopy(e.a); c.h.score = m.sh; c.a.score = m.sa; }
+      }
+    }
+  }
+  var dt = HL.det[m.id]; if (dt && dt.ev && dt.ev.length >= e.ev.length) c.ev = dt.ev.map(function (x) { var y = hlCopy(x); y.t = x.home ? e.h.id : e.a.id; return y; });
+  return c;
+}
+/* jogos que só a Highlightly tem (Taça da Liga), no formato dos da ESPN */
+function hlOnly() {
+  var cor = {}; Object.keys(FB.days).forEach(function (d) { Object.keys(FB.days[d].ev).forEach(function (c) { FB.days[d].ev[c].forEach(function (e) { cor[e.h.id] = e.h; cor[e.a.id] = e.a; }); }); });
+  return Object.keys(HL.m).map(function (k) { return HL.m[k]; }).filter(function (m) { return m.lg === 83331 && m.st; }).map(function (m) {
+    var t = function (x, s) { var p = HL_TM[x.id], id = p ? p[0] : 'hl' + x.id, k = cor[id] || {}; return { id: id, name: fbNome(id, p ? p[1] : x.n), logo: fbEmb(id, x.n), c1: k.c1, c2: k.c2, score: m.st === 'pre' ? null : s }; };
+    return hlMix({ id: 'hl' + m.id, hl: m.id, so: 1, comp: 'por.taca.liga', date: m.date, state: m.st === 'adi' ? 'post' : m.st, clk: '', det: m.st === 'adi' ? 'Postponed' : hlDet(m), nm: '', h: t(m.h, m.sh), a: t(m.a, m.sa), venue: (HL.det[m.id] || {}).venue || '', ev: [] });
+  });
+}
+function fbSched(id) {
+  var s = FB.sched[id], n = Date.now(), cup = hlOnly().filter(function (e) { return e.h.id === id || e.a.id === id; }); if (!s && !cup.length) return null;
+  s = s || { fut: [], past: [] };
+  return { fut: s.fut.map(hlMix).concat(cup.filter(function (e) { return e.state !== 'post' && e.date > n - 144e5; })).sort(function (a, b) { return a.date - b.date; }), past: s.past.map(hlMix).concat(cup.filter(function (e) { return e.state === 'post'; })).sort(function (a, b) { return b.date - a.date; }).slice(0, 2) };
+}
+/* pedidos: de 2 em 2 minutos por competição enquanto joga um favorito; mais devagar quando restam poucos */
+function hlGap(n) { return Date.now() - HL.leftT > 36e5 ? 12e4 * n : HL.left < 8 ? 36e5 : HL.left < 25 ? 3e5 * n : 12e4 * n; }
+function hlDraw() { fbRender(); if (PG === 'fut') fbPop(); }
+function hlTick() {
+  if (!HAS_WORKER || !getKey()) return;
+  var n = Date.now(), lgs = {};
+  if (n - HL.cup > 432e5) { var was = HL.cup; HL.cup = n; var y = new Date(), s = y.getFullYear() - (y.getMonth() < 6 ? 1 : 0); hlGet('p=matches&leagueId=83331&season=' + s).then(function (d) { hlTake(d); hlDraw(); }).catch(function () { HL.cup = Math.max(was, n - 432e5 + 18e5); }); }
+  fbDayEvents(fbDs(0)).forEach(function (e) { var m = e.hl && HL.m[e.hl]; if (HL_LG[e.comp] && fbIsFav(e) && (e.state === 'in' || (e.state === 'pre' && e.date - n < 12e4 && n - e.date < 108e5) || (m && m.st === 'in' && n - e.date < 108e5))) lgs[HL_LG[e.comp]] = 1; });
+  var l = Object.keys(lgs), gap = hlGap(l.length);
+  l.forEach(function (k) {
+    if (n - (HL.t[k] || 0) < gap) return; HL.t[k] = n;
+    var d = new Date(); hlGet('p=matches&leagueId=' + k + '&date=' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '&timezone=Europe/Lisbon').then(function (x) { hlTake(x); hlDraw(); }).catch(function () {});
+  });
+}
+/* lances (com assistências) e estatísticas do jogo aberto, só para jogos de favoritos */
+var HL_EV = { 'goal': 'goal', 'own goal': 'og', 'penalty': 'pen', 'yellow card': 'yellow', 'red card': 'red' };
+/* linhas das estatísticas: [nome, casa, fora, unidade] */
+function hlStats(x, y) {
+  var get = function (l) { var m = {}; (l || []).forEach(function (s) { if (s.value != null && s.value !== '') m[String(s.displayName).toLowerCase()] = parseFloat(s.value); }); return m; };
+  var X = get(x), Y = get(y), k = function (n) { return function (m) { return m[n]; }; }, pct = function (v) { return v <= 1 ? v * 100 : v; };
+  return fbLinhas(X, Y, [
+    ['Posse de bola', function (m) { return pct(m.possession); }, '%'],
+    ['Golos esperados (xG)', k('expected goals'), 'x'],
+    ['Remates', function (m) { return m['shots on target'] + m['shots off target'] + (m['blocked shots'] || 0); }],
+    ['Remates à baliza', k('shots on target')],
+    ['Grandes oportunidades', k('big chances created')],
+    ['Cantos', k('corners')],
+    ['Passes certos', function (m) { return m['total passes'] ? m['successful passes'] / m['total passes'] * 100 : NaN; }, '%'],
+    ['Defesas do guarda-redes', k('goalkeeper saves')],
+    ['Desarmes', k('tackles')],
+    ['Faltas', k('fouls')],
+    ['Foras de jogo', k('offsides')],
+    ['Cartões amarelos', k('yellow cards')]
+  ]);
+}
+function fbLinhas(X, Y, L) { return L.map(function (s) { return [s[0], s[1](X), s[1](Y), s[2] || '']; }).filter(function (s) { return s[1] >= 0 && s[2] >= 0; }); }
+function hlDetail(e) {
+  if (!e.hl || e.state === 'pre' || !(fbIsFav(e) || e.comp === 'por.taca.liga') || !getKey()) return;
+  var c = HL.det[e.hl]; if (c && (c.busy || Date.now() - c.t < (e.state === 'in' ? 18e4 : 216e5))) return;
+  if (HL.left < 20 && Date.now() - HL.leftT < 36e5) return;
+  var o = HL.det[e.hl] = { t: Date.now(), busy: 1, ev: c && c.ev, st: c && c.st, venue: c && c.venue };
+  hlGet('p=matches/' + e.hl).then(function (j) {
+    var a = Array.isArray(j) ? j[0] : j.data ? j.data[0] : j; if (!a || !a.homeTeam) return;
+    var hid = a.homeTeam.id;
+    o.ev = (a.events || []).map(function (v) { var k = HL_EV[String(v.type).toLowerCase()]; return k ? { k: k, c: v.time + "'", p: (v.player || '') + (v.assist && k === 'goal' ? ' (assist. ' + v.assist + ')' : ''), home: (v.team || {}).id === hid, tx: '' } : null; }).filter(Boolean);
+    var S = a.statistics || [], x = S.filter(function (s) { return s.team.id === hid; })[0], y = S.filter(function (s) { return s.team.id !== hid; })[0];
+    o.st = x && y ? hlStats(x.statistics, y.statistics) : null;
+    o.venue = (a.venue || {}).name || '';
+  }).catch(function () {}).then(function () { o.busy = 0; if (PG === 'fut' && FB.open === e.id) fbDetail(); });
+}
+
+/* ---- Avisos: golo e fim do jogo dos favoritos ----
+   Compara cada jogo favorito com o último resultado visto (guardado, para um recarregamento não repetir nem perder avisos). */
+var AV = { m: {}, c: [], modo: store('fbav_modo') || 'som', ac: null };
+try { AV.m = JSON.parse(store('fbav') || '{}') || {}; } catch (e) {}
+function avLive() { var n = Date.now(); return Object.keys(AV.m).map(function (k) { return AV.m[k]; }).filter(function (p) { return p.st !== 'post' && (p.st === 'in' || p.d0 - n < 12e5) && n - p.d0 < 144e5; }); }
+function avScan() {
+  var n = Date.now(), evs = fbDayEvents(fbDs(0)).concat(fbDayEvents(fbDs(-1))), was = JSON.stringify(AV.m);
+  evs.filter(fbIsFav).forEach(function (e) {
+    var p = AV.m[e.id], h = e.h.score || 0, a = e.a.score || 0;
+    if (e.state === 'pre') { if (!p || p.st === 'pre') AV.m[e.id] = { st: 'pre', h: 0, a: 0, t: n, d0: e.date, lg: e.comp }; return; }
+    // primeira vez que vê o jogo, ou muito tempo sem o ver: fica só com o resultado, sem avisar
+    if (p && p.st === 'post') { p.h = h; p.a = a; p.t = n; return; }
+    if (!p || n - p.t > 9e5 || (p.n && n - p.n < 2e4)) { AV.m[e.id] = { st: e.state, h: h, a: a, t: n, d0: e.date, lg: e.comp, n: p && n - p.t <= 9e5 ? p.n : n }; return; }
+    p.t = n; var dh = h - p.h, da = a - p.a, fim = e.state === 'post';
+    if (dh < 0 || da < 0) { // golo anulado: só depois de um minuto, para uma fonte atrasada não enganar
+      if (!p.x) { p.x = n; return; } if (n - p.x < 6e4) return;
+      if (dh <= 0 && da <= 0 && !fim) avPush('x', e, dh < 0 ? 'h' : 'a', 1);
+    } else {
+      if (dh) avPush('g', e, 'h', dh); if (da) avPush('g', e, 'a', da);
+    }
+    p.x = 0; p.h = h; p.a = a;
+    if (fim) { if (fbMin(e) !== 'ADI') avPush('f', e); }
+    p.st = e.state;
+  });
+  Object.keys(AV.m).forEach(function (k) { if (n - AV.m[k].d0 > 2 * 864e5) delete AV.m[k]; });
+  if (JSON.stringify(AV.m) !== was) store('fbav', JSON.stringify(AV.m));
+  AV.c.forEach(function (c) { var e = evs.filter(function (x) { return x.id === c.e.id; })[0]; if (c.k === 'g' && !c.who && e && e.h.score === c.e.h.score && e.a.score === c.e.a.score) { c.who = avWho(e, c.s); if (c.who) c.sub.textContent = c.who; } });
+}
+/* minuto e marcador do último golo, se a lista de lances já o tiver */
+function avWho(e, s) {
+  var g = e.ev.filter(function (x) { return x.k === 'goal' || x.k === 'pen' || x.k === 'og'; }), l = g[g.length - 1];
+  if (!l || g.length !== e.h.score + e.a.score || (l.k !== 'og' && l.t !== e[s].id)) return '';
+  return [l.c, l.p].filter(Boolean).join(', ') + (l.k === 'pen' ? ' (penálti)' : l.k === 'og' ? ' (autogolo)' : '');
+}
+function avPush(k, e, s, q) {
+  if (AV.modo === 'off') return;
+  var de = s && e[s].name, who = k === 'g' ? avWho(e, s) : '', m = fbMin(e);
+  var tit = k === 'g' ? (q > 1 ? q + ' golos: ' : 'Golo: ') + de : k === 'x' ? 'Golo anulado: ' + de : 'Fim do jogo';
+  var sub = who || (k === 'f' ? (m !== 'FIM' ? m + ', ' : '') + fbComp(e.comp).name : (/^\d/.test(m) ? m + ', ' : m === 'INT' ? 'Intervalo, ' : '') + fbComp(e.comp).name);
+  var x = el('div', 'av-c' + (k === 'g' ? ' g' : '')), c = { k: k, e: e, s: s, who: who, el: x, sub: el('small', 'ell', sub) };
+  if (k === 'g') x.style.borderColor = fbCores(e)[s === 'h' ? 0 : 1];
+  var b = btn('av-b', null, function () { var noite = !$('nv').hidden; avOut(c); if (!noite) { closeNews(); fbOpen(e); } }, tit + '. ' + e.h.name + ' ' + fbRes(e) + ' ' + e.a.name);
+  add(b, add(el('span', 'av-t'), el('b', 'ell', tit), c.sub), add(el('span', 'av-r'), fbImg(e.h.logo), el('b', null, fbRes(e)), fbImg(e.a.logo)));
+  add(x, b, ibt('x', 'Fechar aviso', function () { avOut(c); }));
+  x.addEventListener('click', function (v) { v.stopPropagation(); });
+  // um golo novo no mesmo jogo substitui o aviso anterior
+  AV.c.slice().forEach(function (o) { if (o.e.id === e.id && !(k === 'f' && o.k === 'g' && Date.now() - o.t < 5000)) avOut(o); });
+  if (AV.c.length > 2) avOut(AV.c[0]);
+  c.t = Date.now(); AV.c.push(c); $('av').appendChild(x); c.tm = setTimeout(function () { avOut(c); }, k === 'f' ? 45000 : 30000);
+  if (!$('nv').hidden) nvRender();
+  if (k !== 'x') avSom(k);
+}
+function avOut(c) { clearTimeout(c.tm); if (c.el.parentNode) c.el.parentNode.removeChild(c.el); var i = AV.c.indexOf(c); if (i >= 0) AV.c.splice(i, 1); }
+/* som curto, ligado de origem e nunca com o ecrã de noite; o browser só o deixa tocar depois de um toque na página */
+function avCtx() { var A = window.AudioContext || window.webkitAudioContext; if (AV.modo !== 'som' || !A) return null; try { AV.ac = AV.ac || new A(); if (AV.ac.state === 'suspended') AV.ac.resume(); } catch (e) {} return AV.ac; }
+document.addEventListener('pointerup', avCtx, true);
+function avSom(k) {
+  if (AV.modo !== 'som' || !$('nv').hidden) return; var c = avCtx(), t0 = Date.now(); if (!c) return;
+  if (c.state === 'running') avTom(c, k); else c.resume().then(function () { if (Date.now() - t0 < 3000) avTom(c, k); }).catch(function () {});
+}
+function avTom(c, k) {
+  (k === 'g' ? [523, 659, 784] : [659, 523]).forEach(function (f, i) {
+    var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .16; o.frequency.value = f; o.type = 'triangle';
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .45); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .5);
+  });
+}
+function avBtn() {
+  var N = { on: 'Avisos sem som', som: 'Avisos com som', off: 'Avisos desligados' }, b = btn('btn av-m', N[AV.modo], function () { AV.modo = { som: 'on', on: 'off', off: 'som' }[AV.modo]; store('fbav_modo', AV.modo); if (AV.modo === 'som') avSom('g'); if (AV.modo === 'off') AV.c.slice().forEach(avOut); fbPop(); });
+  return b;
+}
 function fbDs(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); }
 function fbSameDay(ts, off) { var d = new Date(ts), t = new Date(); t.setDate(t.getDate() + (off || 0)); return d.toDateString() === t.toDateString(); }
 function fbDayLabel(off) {
   if (off === 0) return 'Hoje'; if (off === 1) return 'Amanhã'; if (off === -1) return 'Ontem';
   var d = new Date(); d.setDate(d.getDate() + off); return WD3[d.getDay()] + ', ' + d.getDate() + ' ' + ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][d.getMonth()];
 }
-function fbImg(url, cls) {
-  var i = document.createElement('img'); i.className = cls || 'fb-cr'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.decoding = 'async';
-  if (url && /^https:\/\//.test(url)) { i.src = url; i.addEventListener('error', function () { i.style.visibility = 'hidden'; }); } else i.style.visibility = 'hidden';
-  return i;
-}
 function fbComp(code) { for (var i = 0; i < FB_COMPS.length; i++) if (FB_COMPS[i].code === code) return FB_COMPS[i]; return { code: code, name: code, emoji: '⚽' }; }
+var FB_CROP = { // [largura %, x %, y %, corte à direita %, corte em baixo %, cor do fundo, símbolo em branco]
+  'por.1': [196, -96.5, -4, 0, 60, '#fff'], 'por.taca.portugal': [84, 8, 12, 0, 60, '#0b6b45', 1], 'por.taca.liga': [117, -9, 17, 0, 71, '#003781', 1],
+  'uefa.champions': [160, -30, 11, 0, 49, '#0e1e8c', 1], 'uefa.europa': [107, -3, 10, 0, 48, '#e85a00', 1], 'uefa.europa.conf': [153, -27, 9, 0, 47, '#0a8f2c', 1],
+  'eng.1': [188, 18, 11, 64, 0, '#4b1a78', 1], 'esp.1': [139, -19, 14, 0, 31, '#f0443c', 1], 'ita.1': [100, 0, 0, 0, 46, '#fff'], 'ger.1': [112, -8, 6, 0, 21, '#d20515'],
+  'fra.1': [94, -7, 11, 0, 53, '#fff'], 'ned.1': [160, -31, 11, 0, 35, '#1c3f94', 1], 'uefa.nations': [112, 7, 7, 0, 46, '#fff'] }; // no logótipo da competição fica só o símbolo: [largura %, x %, y %]
 function fbCompIcon(c, cls) {
-  var url = c.logo ? FB_LG + c.logo + '.png' : (FB.logo[c.code] || '');
-  if (!url && c.emoji) return el('span', (cls || 'fb-ci') + ' em', c.emoji);
-  var i = fbImg(url, cls || 'fb-ci'); return i;
+  var b = el('span', 'fb-lg'), k = FB_CROP[c.code]; if (!FB_EMB[c.code]) { b.textContent = c.emoji || '⚽'; return b; }
+  var i = fbImg('e:' + c.code, 'lgi'); i.addEventListener('load', function () { var ok = /^data:image.svg/.test(i.src) ? 0 : k; b.style.background = ok ? k[5] : ''; i.style.cssText = ok ? 'max-width:none;height:auto;width:' + k[0] + '%;left:' + k[1] + '%;top:' + k[2] + '%;clip-path:inset(0 ' + k[3] + '% ' + k[4] + '% 0)' + (k[6] ? ';filter:brightness(0) invert(1)' : '') : ''; });
+  b.appendChild(i); return b;
 }
 
-/* emblema pequeno (o original tem 500 px); Tottenham e Liverpool têm versão própria para fundo escuro */
-function fbLogo(t) {
-  var u = t.logo || ((t.logos || [])[0] || {}).href || '', m = /\/i\/teamlogos\/soccer\/500\/(\d+)\.png/.exec(u);
-  return m ? 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500' + (m[1] === '367' || m[1] === '364' ? '-dark' : '') + '/' + m[1] + '.png&w=96&h=96' : u;
-}
 function fbNorm(e, code) {
   var cp = (e.competitions || [])[0] || {}, cs = cp.competitors || [];
   var h = cs.filter(function (x) { return x.homeAway === 'home'; })[0] || cs[0], a = cs.filter(function (x) { return x.homeAway === 'away'; })[0] || cs[1];
@@ -2067,7 +2321,7 @@ function fbNorm(e, code) {
   var st = e.status || cp.status || {}, ty = st.type || {};
   function side(c) {
     var t = c.team || {}, sc = c.score; if (sc && typeof sc === 'object') sc = sc.displayValue;
-    return { id: String(t.id), name: t.shortDisplayName || t.displayName || t.name || '?', logo: fbLogo(t), c1: t.color, c2: t.alternateColor, score: sc != null && sc !== '' && !isNaN(+sc) ? +sc : null };
+    return { id: String(t.id), name: fbNome(String(t.id), t.shortDisplayName || t.displayName || t.name), logo: fbEmb(String(t.id), t.shortDisplayName || t.displayName || t.name), c1: t.color, c2: t.alternateColor, score: sc != null && sc !== '' && !isNaN(+sc) ? +sc : null };
   }
   var ev = { id: String(e.id), comp: code || (e.league && e.league.slug) || '', date: Date.parse(e.date), state: ty.state || 'pre', clk: st.displayClock || '', det: ty.shortDetail || '', nm: ty.name || '', h: side(h), a: side(a), venue: (cp.venue || {}).fullName || '', ev: [] };
   (cp.details || []).forEach(function (d) {
@@ -2086,12 +2340,12 @@ function fbMin(ev) {
 function fbGet(path) { return fetch(FB_BASE + path).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }); }
 function fbScore(code, ds) {
   return fbGet(code + '/scoreboard?dates=' + ds).then(function (j) {
-    var lg = (j.leagues || [])[0]; if (lg && lg.logos && lg.logos[0]) FB.logo[code] = lg.logos[0].href;
+
     return (j.events || []).map(function (e) { return fbNorm(e, code); }).filter(Boolean);
   });
 }
 function fbLoadDay(ds, codes) {
-  var day = FB.days[ds] = FB.days[ds] || { ev: {}, t: {}, any: 0 }, list = codes || FB_COMPS.map(function (c) { return c.code; });
+  var day = FB.days[ds] = FB.days[ds] || { ev: {}, t: {}, any: 0 }, list = codes || FB_COMPS.filter(function (c) { return !c.so; }).map(function (c) { return c.code; });
   return Promise.all(list.map(function (code) {
     var k = ds + code; if (FB.loading[k]) return null; FB.loading[k] = 1;
     return fbScore(code, ds).then(function (evs) { day.ev[code] = evs; day.t[code] = Date.now(); }).catch(function () { day.t[code] = Date.now() - 540000; }).then(function () { delete FB.loading[k]; });
@@ -2111,20 +2365,26 @@ function fbSchedLoad(id, force) {
 
 /* todos os jogos conhecidos de um dia */
 function fbDayEvents(ds) {
-  var day = FB.days[ds], out = []; if (!day) return out;
-  FB_COMPS.forEach(function (c) { (day.ev[c.code] || []).forEach(function (e) { out.push(e); }); });
+  var day = FB.days[ds], out = [];
+  if (day) FB_COMPS.forEach(function (c) { (day.ev[c.code] || []).forEach(function (e) { out.push(hlMix(e)); }); });
+  hlOnly().forEach(function (e) { var d = new Date(e.date); if (d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) === ds) out.push(e); });
   return out;
 }
 function fbTick() {
-  if (document.hidden || isNight(new Date().getHours())) return;
+  var nt = isNight(new Date().getHours()), lv = avLive(); if (document.hidden || (nt && !lv.length)) return;
+  // depois da meia-noite: um favorito que começou ontem ainda pode estar a jogar
+  var on = fbDs(-1), ol = {}; lv.forEach(function (p) { var d = new Date(p.d0); if (d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) === on && HL_LG[p.lg] !== 83331) ol[p.lg] = 1; });
+  if (Object.keys(ol).length) fbLoadDay(on, Object.keys(ol)).then(fbRender);
   var ds = fbDs(0), day = FB.days[ds], now = Date.now(), codes = [];
   FB_COMPS.forEach(function (c) {
+    if (c.so || (nt && !lv.some(function (p) { return p.lg === c.code; }))) return;
     var evs = day && day.ev[c.code], t = day && day.t[c.code] || 0;
     var hot = evs && evs.some(function (e) { return e.state === 'in' || (e.state === 'pre' && e.date - now < 1200000 && e.date - now > -3600000); });
     if (!day || !evs || (hot && now - t > 25000) || now - t > 600000) codes.push(c.code);
   });
-  if (!day || codes.length) fbLoadDay(ds, codes.length ? codes : null).then(function () { fbRender(); if (PG === 'fut') fbPop(); });
+  if (codes.length) fbLoadDay(ds, codes).then(function () { hlTick(); fbRender(); if (PG === 'fut') fbPop(); });
   FB.fav.teams.forEach(function (id) { fbSchedLoad(id); });
+  hlTick();
 }
 
 /* ---- desenho ---- */
@@ -2147,13 +2407,14 @@ function fbCardEvents() {
   today.filter(function (e) { return e.state === 'in'; }).sort(byTime).forEach(add);
   today.filter(function (e) { return fbIsFav(e); }).sort(byTime).forEach(add);
   var fut = [], past = [];
-  FB.fav.teams.forEach(function (id) { var s = FB.sched[id]; if (s) { s.fut.forEach(function (e) { fut.push(e); }); s.past.forEach(function (e) { past.push(e); }); } });
+  FB.fav.teams.forEach(function (id) { var s = fbSched(id); if (s) { s.fut.forEach(function (e) { fut.push(e); }); s.past.forEach(function (e) { past.push(e); }); } });
   fut.sort(byTime).filter(function (e) { return e.state === 'pre' && e.date > Date.now() - 3600000; }).forEach(add);
   if (out.length < 4) past.sort(function (a, b) { return b.date - a.date; }).filter(function (e) { return e.state === 'post'; }).slice(0, 1).forEach(add);
   return out;
 }
-function fbNight() { var l = [], n = Date.now(); FB.fav.teams.forEach(function (id) { var s = FB.sched[id]; if (s) l = l.concat(s.past, s.fut); }); l = fbDayEvents(fbDs(0)).filter(fbIsFav).concat(l); var live = l.filter(function (e) { return e.state === 'in'; })[0], past = l.filter(function (e) { return e.state === 'post' && n - e.date < 2 * 864e5; }).sort(function (a, b) { return b.date - a.date; })[0]; return live || past || l.filter(function (e) { return e.state === 'pre' && e.date > n; }).sort(function (a, b) { return a.date - b.date; })[0]; }
+function fbNight() { var l = [], n = Date.now(); FB.fav.teams.forEach(function (id) { var s = fbSched(id); if (s) l = l.concat(s.past, s.fut); }); l = fbDayEvents(fbDs(0)).filter(fbIsFav).concat(l); var live = l.filter(function (e) { return e.state === 'in'; })[0], past = l.filter(function (e) { return e.state === 'post' && n - e.date < 2 * 864e5; }).sort(function (a, b) { return b.date - a.date; })[0]; return live || past || l.filter(function (e) { return e.state === 'pre' && e.date > n; }).sort(function (a, b) { return a.date - b.date; })[0]; }
 function fbRender() {
+  try { avScan(); } catch (e) { console.error('avisos', e); }
   var c = $('fut'), evs = fbCardEvents(), m = evs[0]; clear(c);
   var liveN = fbDayEvents(fbDs(0)).filter(function (e) { return e.state === 'in'; }).length, todos = link('Todos', function () { fbOpen(); }, 'Ver todos os jogos'), h = el('div', 'ch');
   if (!m) { add(c, add(head('Futebol'), todos), el('div', 'empty', FB.days[fbDs(0)] && FB.days[fbDs(0)].any ? 'Sem jogos dos teus favoritos.' : 'Jogos a carregar…')); return; }
@@ -2174,12 +2435,13 @@ function fbOpen(ev) {
 }
 function fbEnsureDay() {
   var ds = fbDs(FB.sel.day), day = FB.days[ds];
-  if (!day || !day.any || Date.now() - Math.min.apply(null, FB_COMPS.map(function (c) { return day.t[c.code] || 0; })) > (FB.sel.day === 0 ? 60000 : 600000)) fbLoadDay(ds).then(function () { if (PG === 'fut') fbPop(); fbRender(); });
+  if (!day || !day.any || Date.now() - Math.min.apply(null, FB_COMPS.map(function (c) { return c.so ? Date.now() : day.t[c.code] || 0; })) > (FB.sel.day === 0 ? 60000 : 600000)) fbLoadDay(ds).then(function () { if (PG === 'fut') fbPop(); fbRender(); });
 }
 function fbDay(n) { FB.sel.day = n; FB.open = null; FB.openEv = null; fbPop(); fbEnsureDay(); }
 function fbPop() {
   var s = FB.sel, act = $('secA'), c = $('fbC'), l = $('fbL'), old = l.querySelector('.fb-body'), top = old ? old.scrollTop : 0, ct = c.scrollTop; clear(act); clear(c); clear(l);
   act.appendChild(seg([['jogos', 'Jogos'], ['tab', 'Classificação']], s.tab, function (t) { s.tab = t; if (t === 'jogos') fbEnsureDay(); fbPop(); }));
+  act.insertBefore(avBtn(), act.firstChild);
   if (s.tab === 'jogos') add(act, ibt('l', 'Dia anterior', function () { fbDay(s.day - 1); }), btn('btn', fbDayLabel(s.day), function () { fbDay(0); }, 'Voltar a hoje'), ibt('r', 'Dia seguinte', function () { fbDay(s.day + 1); }));
   var evs = fbDayEvents(fbDs(s.day)), item = function (code, name, icon, n, on) {
     var b = btn(on ? 'on' : '', null, function () { if (s.tab === 'jogos') s.filter = code; else s.tcomp = code; fbPop(); }); if (icon) b.appendChild(icon); add(b, el('span', 'ell', name), n ? el('b', null, String(n)) : null); c.appendChild(b);
@@ -2189,7 +2451,7 @@ function fbPop() {
   var body = el('div', 'fb-body'); l.appendChild(body);
   if (s.tab === 'jogos') fbBodyGames(body); else fbBodyTable(body);
   body.scrollTop = top; c.scrollTop = ct;
-  var fut = []; FB.fav.teams.forEach(function (id) { var x = FB.sched[id]; if (x) x.fut.forEach(function (e) { if (e.state === 'pre' && e.date > Date.now()) fut.push(e); }); });
+  var fut = []; FB.fav.teams.forEach(function (id) { var x = fbSched(id); if (x) x.fut.forEach(function (e) { if (e.state === 'pre' && e.date > Date.now()) fut.push(e); }); });
   var nx = fut.sort(function (a, b) { return a.date - b.date; })[0];
   if (nx) l.appendChild(add(btn('pxj', null, function () { fbOpen(nx); }), el('small', null, 'Próximo jogo dos favoritos, ' + fbWhen(nx)), add(el('div'), fbImg(nx.h.logo), el('span', 'ell', nx.h.name + ' –'), fbImg(nx.a.logo), el('span', 'ell', nx.a.name))));
   fbDetail();
@@ -2212,13 +2474,15 @@ function fbBodyGames(body) {
   });
 }
 /* estatísticas do jogo aberto (resumo da ESPN; se faltar, não aparece) */
-var FB_ST = [['possessionPct', 'Posse de bola', '%'], ['shotsOnTarget', 'Remates à baliza', ''], ['wonCorners', 'Cantos', '']];
+var FB_ST = [
+  ['Posse de bola', function (m) { return m.possessionPct; }, '%'], ['Remates', function (m) { return m.totalShots; }], ['Remates à baliza', function (m) { return m.shotsOnTarget; }], ['Cantos', function (m) { return m.wonCorners; }],
+  ['Passes certos', function (m) { return m.totalPasses ? m.accuratePasses / m.totalPasses * 100 : NaN; }, '%'], ['Defesas do guarda-redes', function (m) { return m.saves; }], ['Desarmes', function (m) { return m.totalTackles; }], ['Faltas', function (m) { return m.foulsCommitted; }], ['Foras de jogo', function (m) { return m.offsides; }], ['Cartões amarelos', function (m) { return m.yellowCards; }]];
 function fbStats(e) {
   var c = FB.stats[e.id]; if (e.state === 'pre' || (c && (c.busy || Date.now() - c.t < (e.state === 'in' ? 60000 : 3600000)))) return;
   FB.stats[e.id] = { t: Date.now(), busy: 1, l: c && c.l };
   fbGet((e.comp || 'all') + '/summary?event=' + e.id).then(function (j) {
     var ts = ((j.boxscore || {}).teams) || [], of = function (id) { var m = {}; ts.forEach(function (t) { if (String((t.team || {}).id) === id) (t.statistics || []).forEach(function (s) { m[s.name] = parseFloat(s.displayValue); }); }); return m; }, a = of(e.h.id), b = of(e.a.id);
-    return FB_ST.filter(function (s) { return a[s[0]] >= 0 && b[s[0]] >= 0; }).map(function (s) { return [s[1], a[s[0]], b[s[0]], s[2]]; });
+    return fbLinhas(a, b, FB_ST);
   }).catch(function () { return []; }).then(function (l) { FB.stats[e.id] = { t: Date.now(), l: l }; if (PG === 'fut' && FB.open === e.id) fbDetail(); });
 }
 function cor(hex, alt) { // cor do clube, clareada se for escura demais para o fundo
@@ -2235,9 +2499,11 @@ function fbCores(e) {
 function fbDetail() {
   var d = $('fbD'), e = null; clear(d);
   Object.keys(FB.days).forEach(function (k) { fbDayEvents(k).forEach(function (x) { if (x.id === FB.open) e = x; }); });
-  if (!e && FB.openEv && FB.openEv.id === FB.open) e = FB.openEv;
+  if (!e) hlOnly().forEach(function (x) { if (x.id === FB.open) e = x; });
+  if (!e && FB.openEv && FB.openEv.id === FB.open) e = hlMix(FB.openEv);
   if (!e) { d.appendChild(el('div', 'empty', 'Escolhe um jogo para veres os detalhes.')); return; }
-  fbStats(e); var co = fbCores(e);
+  if (e.comp !== 'por.taca.liga') fbStats(e);
+  hlDetail(e); var co = fbCores(e);
   add(d, add(el('div', 'hh'), el('span', 'ell', fbComp(e.comp).name), fbEstado(e)), add.apply(null, [el('div', 'plc')].concat(fbPlc(e))));
   var evs = el('div', 'evs');
   if (!e.ev.length) evs.appendChild(el('div', 'empty', e.state === 'pre' ? 'Os lances e as estatísticas aparecem aqui quando o jogo começar.' : 'Sem lances registados.'));
@@ -2245,17 +2511,19 @@ function fbDetail() {
     var i = el('i', x.k === 'yellow' || x.k === 'red' ? 'cd' : null), casa = x.t === e.h.id, tm = casa ? e.h.name : e.a.name; i.style.background = x.k === 'yellow' ? '#f2c65a' : x.k === 'red' ? '#ff6b5e' : co[casa ? 0 : 1];
     evs.appendChild(add(el('div', 'ev'), el('span', 'num', x.c), i, el('span', 'ell', (x.k === 'yellow' ? 'Cartão amarelo' : x.k === 'red' ? 'Cartão vermelho' : x.k === 'og' ? 'Autogolo' : x.k === 'pen' ? 'Golo de penálti' : 'Golo') + (x.p ? ', ' + x.p : ', ' + tm))));
   });
-  d.appendChild(evs);
-  var st = (FB.stats[e.id] || {}).l;
-  if (st && st.length) {
-    var s = el('div', 'sts');
+  var st = (HL.det[e.hl] || {}).st; if (!st || !st.length) st = (FB.stats[e.id] || {}).l;
+  var ab = st && st.length ? FB.dtab || 'l' : 'l';
+  if (st && st.length) d.appendChild(seg([['l', 'Lances'], ['s', 'Estatísticas']], ab, function (v) { FB.dtab = v; fbDetail(); }, 'two'));
+  if (ab === 'l') d.appendChild(evs);
+  else {
+    var s = el('div', 'sts'), nv = function (v, u) { return u === 'x' ? v.toFixed(2).replace('.', ',') : Math.round(v) + u; };
     st.forEach(function (x) {
       var p = el('p'), i = el('i'), j = el('i'); i.style.cssText = 'width:' + (x[1] + x[2] ? x[1] / (x[1] + x[2]) * 100 : 50) + '%;background:' + co[0]; j.style.background = co[1];
-      s.appendChild(add(el('section'), add(el('div'), el('b', null, Math.round(x[1]) + x[3]), el('span', null, x[0]), el('b', null, Math.round(x[2]) + x[3])), add(p, i, j)));
+      s.appendChild(add(el('section'), add(el('div'), el('b', null, nv(x[1], x[3])), el('span', null, x[0]), el('b', null, nv(x[2], x[3]))), add(p, i, j)));
     });
-    d.appendChild(s);
+    d.appendChild(s); s.scrollTop = FB.dtop || 0; s.addEventListener('scroll', function () { FB.dtop = s.scrollTop; });
   }
-  if (e.venue) d.appendChild(el('div', 'est ell', e.venue));
+  if (e.venue && ab === 'l') d.appendChild(el('div', 'est ell', e.venue));
   var sg = el('div', 'seg gr');
   [e.h, e.a].forEach(function (t) { var on = FB.fav.teams.indexOf(t.id) >= 0, b = ico(btn(on ? 'on' : '', null, function () { fbToggleTeam(t.id); }), 'star', 1.8, on ? 1 : 0); b.setAttribute('aria-pressed', on); sg.appendChild(add(b, el('span', 'ell', (on ? 'A seguir ' : 'Seguir ') + t.name))); });
   d.appendChild(sg);
@@ -2270,7 +2538,7 @@ function fbBodyTable(body) {
           return { name: ch.name || '', rows: (((ch.standings || {}).entries) || []).map(function (en, i) {
             var s = {}; (en.stats || []).forEach(function (x) { s[x.name] = x.value != null ? x.value : x.displayValue; });
             var tm = en.team || {};
-            return { id: String(tm.id), name: tm.shortDisplayName || tm.displayName || '?', logo: fbLogo(tm), rk: s.rank || i + 1, p: s.gamesPlayed, w: s.wins, d: s.ties, l: s.losses, gd: s.pointDifferential, pts: s.points };
+            return { id: String(tm.id), name: fbNome(String(tm.id), tm.shortDisplayName || tm.displayName), logo: fbEmb(String(tm.id), tm.shortDisplayName || tm.displayName), rk: s.rank || i + 1, p: s.gamesPlayed, w: s.wins, d: s.ties, l: s.losses, gd: s.pointDifferential, pts: s.points };
           }).sort(function (a, b) { return a.rk - b.rk; }) };
         });
         FB.tables[code] = { t: Date.now(), groups: groups };
