@@ -381,6 +381,9 @@ input.tom::-webkit-slider-thumb{width:2.25rem;height:2.25rem;margin-top:0;box-sh
 .night .av-r img{width:2rem;height:2rem;opacity:.7}
 /* noite */
 body.night{background:#08090b}
+/* sem controlo do brilho do tablet, escurece só o que a página desenha */
+body.night.escuro,.escuro .nv{background:#000}
+.escuro .nv{opacity:.4}
 .night .app,.night .status{visibility:hidden}
 .nv{position:fixed;inset:0;z-index:7;background:#08090b;color:#c6ccd2;padding:3.5rem 3.75rem 3rem;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
 .nv .ck{font-size:16.25rem;font-weight:700;line-height:.84;letter-spacing:-.045em;color:#aab8c4;margin-left:-.75rem;font-variant-numeric:tabular-nums}
@@ -595,9 +598,27 @@ function nextRender() {
 /* ---------- ecrã de noite ---------- */
 var NV = { until: +store('nv_until') || 0, wake: 0, shift: 0 };
 function nvOn(d) { d = d || new Date(); return (NV.until > d.getTime() || isNight(d.getHours())) && !(NV.wake > d.getTime()); }
+// Brilho real do tablet: só existe no Fully Kiosk com a opção "Enable JavaScript Interface" ligada.
+// O valor de antes fica guardado, para voltar ao normal mesmo que a página recarregue a meio da noite.
+var LUZ = null;
+function nvLuz(on) {
+  if (on === LUZ) return; LUZ = on;
+  var f = window.fully, ok = false;
+  try {
+    if (f && f.setScreenBrightness) {
+      var old = store('nv_luz');
+      if (on) {
+        if (!old) { var b = Math.round(+f.getScreenBrightness()); store('nv_luz', String(b > 0 ? b : -1)); }
+        f.setScreenBrightness(C.NIGHT_BRIGHTNESS == null ? 1 : C.NIGHT_BRIGHTNESS);
+      } else if (old) { f.setScreenBrightness(+old); store('nv_luz', ''); }
+      ok = true;
+    }
+  } catch (e) {}
+  document.body.classList.toggle('escuro', on && !ok);
+}
 function nvTick(d) {
   if (NV.wake && NV.wake <= d.getTime()) NV.wake = 0;
-  var on = nvOn(d); if (on === !$('nv').hidden) return;
+  var on = nvOn(d); nvLuz(on); if (on === !$('nv').hidden) return;
   $('nv').hidden = !on; document.body.classList.toggle('night', on);
   if (on) { closeNews(); go('home'); nvRender(); }
 }

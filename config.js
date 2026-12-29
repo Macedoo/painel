@@ -11,6 +11,8 @@ window.DASH_CONFIG = {
   // Modo noturno: ecrã escuro e discreto entre estas horas.
   NIGHT_START: 2,
   NIGHT_END: 7,
+  // Brilho do ecrã no modo noturno, de 0 a 255 (precisa do Fully Kiosk com a interface JavaScript ligada).
+  NIGHT_BRIGHTNESS: 1,
 
   // Hora a que a página se recarrega sozinha todas as noites (liberta memória).
   RELOAD_HOUR: 4,
